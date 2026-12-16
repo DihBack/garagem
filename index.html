@@ -1,0 +1,2630 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minha Garagem Diecast — Coleção Privada</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat v10 para uso direto em arquivo único) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    input[type="month"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TELA DE CARREGAMENTO INICIAL -->
+  <div id="authLoadingScreen" class="fixed inset-0 z-50 bg-[#090d16] flex flex-col items-center justify-center p-4">
+    <span class="text-4xl mb-3 animate-bounce">🏁</span>
+    <p class="text-sm text-slate-300 font-medium">Conectando à sua Garagem na nuvem...</p>
+  </div>
+
+  <!-- TELA DE LOGIN PRIVADA -->
+  <div id="loginScreen" class="hidden fixed inset-0 z-50 bg-[#090d16] flex items-center justify-center p-4">
+    <div class="panel w-full max-w-md rounded-2xl p-7 shadow-2xl border border-slate-800">
+      <div class="text-center mb-6">
+        <span class="text-4xl">🏁</span>
+        <h1 class="font-bold text-2xl text-white mt-2">Minha Garagem Diecast</h1>
+        <p class="text-xs text-amber-400 mt-1">Acesso Privado • Sincronizado na Nuvem</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">E-mail</label>
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="seu@email.com"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Senha</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+
+        <div id="loginErrorBox" class="hidden p-3 rounded-lg bg-rose-950/80 border border-rose-800 text-xs text-rose-200"></div>
+
+        <button type="submit" id="loginSubmitBtn"
+          class="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+          Entrar na Garagem
+        </button>
+      </form>
+    </div>
+  </div>
+  
+  <!-- APLICAÇÃO PRINCIPAL -->
+  <div id="mainWorkspace" class="hidden flex-1 flex flex-col">
+    <!-- CABEÇALHO -->
+    <header class="panel sticky top-0 z-30 border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🏁</span>
+          <div>
+            <h1 class="font-bold text-lg text-white leading-tight">Minha Garagem</h1>
+            <div class="flex items-center gap-2">
+              <span id="collectorBadge" class="text-xs text-amber-400">Coleção Privada</span>
+              <span id="syncStatusBadge" class="text-[11px] text-emerald-400">• ☁️ Sincronizado</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openCarModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+            + Nova Miniatura
+          </button>
+          <button onclick="openListsModal()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm transition cursor-pointer">
+            ⚙️ Gerenciar Listas e Ícones
+          </button>
+          <label class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm cursor-pointer transition">
+            📥 Importar CSV
+            <input type="file" accept=".csv" onchange="handleCsvImport(event)" class="hidden" />
+          </label>
+          <button onclick="downloadBackup()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm transition cursor-pointer">
+            💾 Backup
+          </button>
+          <label class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm cursor-pointer transition">
+            📂 Restaurar
+            <input type="file" accept=".json" onchange="restoreBackup(event)" class="hidden" />
+          </label>
+          <button onclick="logoutGarage()" class="px-3 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/50 text-rose-200 text-sm transition cursor-pointer" title="Encerrar sessão">
+            🚪 Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- BANNER PERSONALIZÁVEL DA GARAGEM (COM RECORTE / ZOOM / POSICIONAMENTO) -->
+    <section id="garageBannerSection" class="max-w-7xl mx-auto w-full px-4 pt-6">
+      <div class="panel rounded-2xl overflow-hidden relative group border border-slate-800/90 shadow-lg">
+        <!-- Estado sem imagem -->
+        <div id="bannerEmptyState" class="py-6 px-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-950/95">
+          <div class="flex items-center gap-3 text-center sm:text-left">
+            <span class="text-2xl">🖼️</span>
+            <div>
+              <p class="text-sm font-semibold text-white">Banner da Garagem</p>
+              <p class="text-xs text-slate-400">Envie ou cole (<strong class="text-slate-200">Ctrl+V</strong>) uma imagem e ajuste o enquadramento e corte como quiser.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="armBannerPaste(this)"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+              📋 Colar Imagem
+            </button>
+            <label class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+              🖼️ Escolher Imagem
+              <input type="file" id="bannerFileInput" accept="image/*" onchange="handleBannerFileUpload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Estado com imagem ativa -->
+        <div id="bannerActiveState" class="hidden relative">
+          <div id="bannerViewport" class="relative w-full h-40 sm:h-52 overflow-hidden bg-slate-950 select-none">
+            <img id="bannerRenderedImg" alt="Banner da Garagem" class="w-full h-full object-cover pointer-events-none transition-none" />
+            <!-- Degradês sutis para integrar ao tema escuro -->
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#090d16]/85 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#090d16]/45 to-transparent"></div>
+          </div>
+
+          <!-- Botões flutuantes no canto superior direito -->
+          <div class="absolute top-3 right-3 flex flex-wrap items-center gap-1.5 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            <button type="button" onclick="openBannerCropModal()"
+              class="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-semibold shadow backdrop-blur-sm cursor-pointer">
+              ✂️ Ajustar / Cortar
+            </button>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium shadow backdrop-blur-sm cursor-pointer">
+              🔄 Trocar
+              <input type="file" accept="image/*" onchange="handleBannerFileUpload(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="removeGarageBanner()"
+              class="px-2.5 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-xs font-medium shadow backdrop-blur-sm cursor-pointer" title="Remover banner">
+              ✕
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESUMO FINANCEIRO E ESTATÍSTICAS (3 CARDS) -->
+    <section class="max-w-7xl mx-auto w-full px-4 pt-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="panel rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase font-medium">Na Garagem (Concluídos)</p>
+          <p id="kpiOwned" class="text-2xl font-bold text-white mt-1">0</p>
+          <p id="kpiStatusSub" class="text-[11px] text-slate-400 mt-1">0 Caixa Preta • 0 Expostos</p>
+        </div>
+        <div class="panel rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase font-medium">Gastos Totais (Na Garagem)</p>
+          <p id="kpiTotalSpent" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+          <p class="text-[11px] text-slate-400 mt-1">Soma automática dos itens adquiridos</p>
+        </div>
+        <div class="panel rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase font-medium">Pré-vendas Ativas</p>
+          <p id="kpiPreSaleCount" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+          <p id="kpiPreSaleValue" class="text-[11px] text-amber-300/80 mt-1">R$ 0,00 comprometidos</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABAS PRINCIPAIS DE STATUS + SUB-ABAS DE VISUALIZAÇÃO (IGUAL NOTION) -->
+    <section class="max-w-7xl mx-auto w-full px-4 pt-6">
+      <div class="panel rounded-xl p-3.5 space-y-3">
+        <!-- Nível 1: Abas de Status -->
+        <div id="statusTabsBar" class="flex flex-wrap items-center gap-1.5 border-b border-slate-800/90 pb-3"></div>
+
+        <!-- Nível 2: Sub-abas de Visualização (Por Montadora / Por Marca / Todos) -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="viewModeTabsBar" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <button type="button" onclick="toggleAllGroups(true)" id="expandAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Expandir tudo</button>
+            <span id="groupDivider" class="hidden">•</span>
+            <button type="button" onclick="toggleAllGroups(false)" id="collapseAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Recolher tudo</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRONOGRAMA MENSAL DE PRÉ-VENDAS (VISÍVEL SOMENTE NA ABA PRÉ-VENDA) -->
+    <section id="preSaleTimelineSection" class="max-w-7xl mx-auto w-full px-4 pt-4 hidden">
+      <div class="panel rounded-xl p-4 border-amber-500/20">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">📅 Previsão de Chegada — Pré-vendas por Mês</h2>
+          <button onclick="clearMonthFilter()" id="clearMonthBtn" class="hidden text-xs text-slate-400 hover:text-white underline cursor-pointer">
+            Mostrar todos os meses
+          </button>
+        </div>
+        <div id="preSaleMonthsGrid" class="flex flex-wrap gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- BARRA DE PESQUISA + BOTÃO FILTRO AVANÇADO -->
+    <section class="max-w-7xl mx-auto w-full px-4 pt-4">
+      <div class="panel rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="relative flex-1">
+            <input type="text" id="filterSearch" oninput="renderContent()" placeholder="Buscar nome, montadora, modelo, série, nº série, vendedor..."
+              class="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="toggleAdvancedFilterPanel()" id="advancedFilterToggleBtn"
+              class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm font-medium text-slate-200 flex items-center gap-2 transition cursor-pointer">
+              <span>🎛️ Filtro Avançado</span>
+              <span id="advancedFilterBadge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[11px] font-bold">0</span>
+              <span id="advancedFilterArrow" class="text-[10px] text-slate-400">▼</span>
+            </button>
+
+            <button type="button" onclick="clearAllAdvancedFilters()" id="clearAdvancedFiltersBtn"
+              class="hidden px-3 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/60 text-xs font-medium text-rose-200 transition cursor-pointer">
+              Limpar filtros
+            </button>
+          </div>
+        </div>
+
+        <!-- RESUMO DE TAGS ATIVAS DO FILTRO AVANÇADO -->
+        <div id="activeAdvancedTagsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80"></div>
+
+        <!-- PAINEL EXPANSÍVEL DO FILTRO AVANÇADO (MULTI-SELEÇÃO) -->
+        <div id="advancedFilterPanel" class="hidden pt-3 border-t border-slate-800/80">
+          <div id="advancedFilterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÁREA DE EXIBIÇÃO (GRADE OU AGRUPAMENTO EXPANSÍVEL) -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1">
+      <div id="emptyBanner" class="hidden text-center py-16 panel rounded-2xl">
+        <p class="text-4xl mb-3">🏎️</p>
+        <h3 class="text-lg font-semibold text-white">Nenhuma miniatura encontrada</h3>
+        <p class="text-sm text-slate-400 mt-1">Cadastre um novo item, restaure seu backup ou altere o filtro.</p>
+      </div>
+      <div id="garageContent"></div>
+    </main>
+  </div>
+
+  <!-- MODAL DE DETALHES DO ITEM -->
+  <div id="detailModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeDetailModal()">
+    <div class="panel w-full max-w-2xl rounded-2xl p-6 my-8 shadow-2xl">
+      <div class="flex justify-between items-start gap-4 mb-4 pb-3 border-b border-slate-800">
+        <div class="flex-1">
+          <div id="detailMakeHeader" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400"></div>
+          <h2 id="detailModel" class="text-2xl font-bold text-white mt-0.5"></h2>
+        </div>
+        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+      </div>
+
+      <div id="detailPhotoWrap" class="mb-5 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+        <img id="detailPhoto" alt="" class="w-full max-h-80 object-contain mx-auto" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div id="detailCarNameBlock" class="sm:col-span-2 bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Nome da Miniatura</span>
+          <span id="detailCarName" class="font-semibold text-white mt-1 block"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Montadora</span>
+          <div id="detailInfoMake" class="font-semibold text-white mt-1 flex items-center gap-2"></div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Modelo</span>
+          <span id="detailInfoModel" class="font-semibold text-white mt-1 block"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Status</span>
+          <span id="detailInfoStatus" class="inline-block mt-1 px-2.5 py-0.5 rounded border text-xs font-medium"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Marca da Miniatura</span>
+          <div id="detailInfoBrand" class="font-semibold text-white mt-1 flex items-center gap-2"></div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Ano da Marca</span>
+          <span id="detailInfoYear" class="font-semibold text-white mt-1 block"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Série</span>
+          <span id="detailInfoSeries" class="font-semibold text-white mt-1 block"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Nº Série</span>
+          <span id="detailInfoSerialNumber" class="font-semibold text-white mt-1 block"></span>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Valor</span>
+          <span id="detailInfoValue" class="font-bold text-emerald-400 mt-1 block"></span>
+        </div>
+        <div id="detailPreSaleArrivalBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Previsão de Chegada</span>
+          <span id="detailInfoArrival" class="font-semibold text-amber-300 mt-1 block"></span>
+        </div>
+        <div id="detailPreSaleVendorBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3.5">
+          <span class="block text-[11px] uppercase text-slate-400">Pré-venda com</span>
+          <span id="detailInfoPreSaleVendor" class="font-semibold text-amber-300 mt-1 block"></span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 mt-6 pt-4 border-t border-slate-800">
+        <span id="detailInfoCreated" class="text-xs text-slate-500"></span>
+        <div class="flex gap-2">
+          <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium cursor-pointer">
+            Editar
+          </button>
+          <button type="button" id="detailDeleteBtn" class="px-4 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-sm font-medium cursor-pointer">
+            Excluir
+          </button>
+          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold cursor-pointer">
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CADASTRO / EDIÇÃO -->
+  <div id="carModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="panel w-full max-w-xl rounded-2xl p-6 my-8 shadow-2xl">
+      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+        <h2 id="carModalTitle" class="text-xl font-bold text-white">Nova Miniatura</h2>
+        <button onclick="closeCarModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+      </div>
+
+      <form id="carForm" class="space-y-4">
+        <input type="hidden" id="editCarId" />
+
+        <!-- NOME DA MINIATURA -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Nome da Miniatura</label>
+          <input type="text" id="fieldCarName" autocomplete="off"
+            placeholder="Ex: R34 V-Spec II Nür, Gulf Racing #9..."
+            class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+
+        <!-- MONTADORA & MODELO (COM ÍCONE .PNG + LISTA PERSONALIZÁVEL) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="relative">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-slate-300">Montadora *</label>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="setIconPasteTarget({ source: 'carModal', category: 'make' }, this)"
+                  class="text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer" title="Armar Ctrl+V para colar ícone .png da montadora">
+                  📋 Colar .png
+                </button>
+                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1" title="Anexar logo .png para esta montadora">
+                  <span>🖼️ Arquivo</span>
+                  <input type="file" id="iconFile_make" accept="image/png,image/*" onchange="handleEntityIconUpload('make', event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div class="relative flex items-center">
+              <img id="iconPreview_make" alt="" class="hidden w-5 h-5 object-contain rounded-sm ml-2.5 pointer-events-none shrink-0" />
+              <input type="text" id="fieldMake" required autocomplete="off"
+                placeholder="Selecione ou digite nova..."
+                onfocus="openComboDropdown('make')"
+                oninput="onEntityInput('make')"
+                class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              <button type="button" onclick="toggleComboDropdown('make')" tabindex="-1"
+                class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
+            </div>
+            <div id="iconActionRow_make" class="hidden flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
+              <span>Logo vinculada à montadora</span>
+              <button type="button" onclick="removeEntityIconFromField('make')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover ícone</button>
+            </div>
+            <div id="dropdown_make" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
+          </div>
+
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Modelo *</label>
+            <div class="relative">
+              <input type="text" id="fieldModel" required autocomplete="off"
+                placeholder="Selecione ou digite novo..."
+                onfocus="openComboDropdown('model')"
+                oninput="filterComboDropdown('model')"
+                class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              <button type="button" onclick="toggleComboDropdown('model')" tabindex="-1"
+                class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
+            </div>
+            <div id="dropdown_model" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
+          </div>
+        </div>
+
+        <!-- STATUS & VALOR -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
+            <select id="fieldStatus" onchange="handleStatusChange()"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none">
+              <option value="Wishlist">Lista de Desejos</option>
+              <option value="Trade/Sell">Troca / Venda</option>
+              <option value="Pre-Sale">Pré-venda</option>
+              <option value="Black Box">Caixa Preta</option>
+              <option value="Exposed">Exposto</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Valor (R$)</label>
+            <input type="number" step="0.01" id="fieldValue" placeholder="0.00"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- CAMPOS EXCLUSIVOS DE PRÉ-VENDA -->
+        <div id="preSaleFieldsWrapper" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/35">
+          <div>
+            <label class="block text-xs font-medium text-amber-300 mb-1">Previsão de Chegada</label>
+            <input type="month" id="fieldArrivalMonth"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+          </div>
+
+          <div class="relative">
+            <label class="block text-xs font-medium text-amber-300 mb-1">Pré-venda com (Vendedor / Loja)</label>
+            <div class="relative">
+              <input type="text" id="fieldPreSaleVendor" autocomplete="off"
+                placeholder="Selecione ou digite novo..."
+                onfocus="openComboDropdown('vendor')"
+                oninput="filterComboDropdown('vendor')"
+                class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              <button type="button" onclick="toggleComboDropdown('vendor')" tabindex="-1"
+                class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
+            </div>
+            <div id="dropdown_vendor" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
+          </div>
+        </div>
+
+        <!-- MARCA DA MINIATURA (COM ÍCONE .PNG) & ANO -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="relative">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-slate-300">Marca da Miniatura *</label>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="setIconPasteTarget({ source: 'carModal', category: 'brand' }, this)"
+                  class="text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer" title="Armar Ctrl+V para colar ícone .png da marca">
+                  📋 Colar .png
+                </button>
+                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1" title="Anexar logo .png para esta marca de miniatura">
+                  <span>🖼️ Arquivo</span>
+                  <input type="file" id="iconFile_brand" accept="image/png,image/*" onchange="handleEntityIconUpload('brand', event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div class="relative flex items-center">
+              <img id="iconPreview_brand" alt="" class="hidden w-5 h-5 object-contain rounded-sm ml-2.5 pointer-events-none shrink-0" />
+              <input type="text" id="fieldBrand" required autocomplete="off"
+                placeholder="Selecione ou digite nova..."
+                onfocus="openComboDropdown('brand')"
+                oninput="onEntityInput('brand')"
+                class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              <button type="button" onclick="toggleComboDropdown('brand')" tabindex="-1"
+                class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
+            </div>
+            <div id="iconActionRow_brand" class="hidden flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
+              <span>Logo vinculada à marca</span>
+              <button type="button" onclick="removeEntityIconFromField('brand')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover ícone</button>
+            </div>
+            <div id="dropdown_brand" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Ano da Marca / Lançamento</label>
+            <input type="text" id="fieldBrandYear" placeholder="Ex: 2026"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- SÉRIE & Nº SÉRIE -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Série</label>
+            <div class="relative">
+              <input type="text" id="fieldSeries" autocomplete="off"
+                placeholder="Selecione ou digite nova..."
+                onfocus="openComboDropdown('series')"
+                oninput="filterComboDropdown('series')"
+                class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              <button type="button" onclick="toggleComboDropdown('series')" tabindex="-1"
+                class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
+            </div>
+            <div id="dropdown_series" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nº Série (MINI GT, POP Race...)</label>
+            <input type="text" id="fieldSerialNumber" autocomplete="off"
+              placeholder="Ex: #812, MGT00812, PR64-120..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- FOTOS (ARQUIVO, COLAR IMAGEM OU LINK) -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Fotos (Arquivo, Colar ou Link)</label>
+          <input type="file" id="fieldPhotoFile" accept="image/*" onchange="processPhotoFile(event)"
+            class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-amber-400 mb-2 cursor-pointer" />
+          
+          <div id="pastePhotoZone" tabindex="0"
+            class="mb-2 px-3 py-2.5 rounded-lg bg-slate-950/90 border border-dashed border-slate-600 hover:border-amber-500 focus:border-amber-400 focus:outline-none text-xs text-slate-400 text-center cursor-pointer transition">
+            📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada
+          </div>
+
+          <input type="url" id="fieldPhotoUrl" placeholder="Ou cole a URL da imagem (https://...)"
+            oninput="previewUrlPhoto(this.value)"
+            class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:border-amber-500 focus:outline-none" />
+          
+          <div id="previewWrapper" class="hidden relative mt-2">
+            <img id="previewImg" class="h-36 w-full object-contain bg-slate-950 rounded-lg border border-slate-700" />
+            <button type="button" onclick="clearPhotoPreview()"
+              class="absolute top-2 right-2 px-2 py-1 rounded bg-rose-950/90 hover:bg-rose-800 text-rose-200 text-[11px] font-bold cursor-pointer">
+              Remover foto
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400">
+          💡 Os ícones <strong>.png</strong> anexados em <strong>Montadora</strong> ou <strong>Marca da Miniatura</strong> são sincronizados na nuvem entre PC e celular.
+        </p>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+          <button type="button" onclick="closeCarModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">
+            Salvar Miniatura
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE GERENCIAMENTO DAS LISTAS E ÍCONES -->
+  <div id="listsModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="panel w-full max-w-3xl rounded-2xl p-6 my-8 shadow-2xl">
+      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+        <h2 class="text-xl font-bold text-white">Gerenciar Opções Salvas e Ícones (.png)</h2>
+        <button onclick="closeListsModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-4">Adicione ou remova itens e vincule logos <strong>.png</strong> (via arquivo ou <strong>Ctrl+V</strong>) às suas Montadoras e Marcas da Miniatura.</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="listsManagerContainer"></div>
+
+      <div class="flex justify-end mt-5 pt-3 border-t border-slate-800">
+        <button onclick="closeListsModal()" class="px-5 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm cursor-pointer">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE RECORTE E POSICIONAMENTO DO BANNER -->
+  <div id="bannerCropModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeBannerCropModal()">
+    <div class="panel w-full max-w-4xl rounded-2xl p-6 my-8 shadow-2xl">
+      <div class="flex justify-between items-center mb-3 pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-xl font-bold text-white">✂️ Enquadrar e Cortar Banner</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Arraste a imagem para mover, use o zoom para aproximar e escolha a altura do banner.</p>
+        </div>
+        <button type="button" onclick="closeBannerCropModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+          <span class="inline-flex items-center gap-1.5 text-amber-300 font-medium">
+            ✋ Clique e arraste dentro da moldura para mover a imagem
+          </span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="armBannerPaste(this)"
+              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+              📋 Colar outra (Ctrl+V)
+            </button>
+            <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer">
+              🖼️ Carregar outra
+              <input type="file" accept="image/*" onchange="handleBannerFileUpload(event, true)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div id="cropStage"
+          class="relative w-full h-52 overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner">
+          <img id="cropStageImg" alt="Prévia do corte" draggable="false"
+            class="absolute top-0 left-0 max-w-none pointer-events-none select-none" />
+          <div class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+            <div class="border-r border-b border-white/15"></div>
+            <div class="border-r border-b border-white/15"></div>
+            <div class="border-b border-white/15"></div>
+            <div class="border-r border-b border-white/15"></div>
+            <div class="border-r border-b border-white/15"></div>
+            <div class="border-b border-white/15"></div>
+            <div class="border-r border-white/15"></div>
+            <div class="border-r border-white/15"></div>
+            <div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/90 border border-slate-800 rounded-xl p-3.5">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300 font-medium">🔍 Zoom (Corte)</span>
+              <span id="cropZoomLabel" class="text-amber-400 font-bold">100%</span>
+            </div>
+            <input type="range" id="cropZoomSlider" min="100" max="320" step="1" value="100"
+              oninput="updateBannerZoom(this.value)"
+              class="w-full accent-amber-500 cursor-pointer" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-300 font-medium mb-1">📐 Altura do Banner</label>
+            <select id="cropHeightSelect" onchange="updateBannerHeightPreset(this.value)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-amber-500 focus:outline-none">
+              <option value="compact">Compacto (136px)</option>
+              <option value="medium" selected>Médio (192px)</option>
+              <option value="tall">Alto (256px)</option>
+            </select>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <button type="button" onclick="resetBannerTransform()"
+              class="w-full px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer">
+              ↺ Centralizar Imagem
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-5 pt-4 border-t border-slate-800">
+        <button type="button" onclick="closeBannerCropModal()"
+          class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" onclick="saveBannerCrop()"
+          class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">
+          Aplicar Corte no Banner
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURAÇÃO DO FIREBASE (REALTIME DATABASE + AUTH) ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyA4EwPuqCYNb3GCTv8TIwUGUZE59B_fvQs",
+      authDomain: "minha-garagem-diecast.firebaseapp.com",
+      databaseURL: "https://minha-garagem-diecast-default-rtdb.firebaseio.com",
+      projectId: "minha-garagem-diecast",
+      storageBucket: "minha-garagem-diecast.firebasestorage.app",
+      messagingSenderId: "550915163553",
+      appId: "1:550915163553:web:f9cc858d33a4b803b0b7e0"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const rtdb = firebase.database();
+
+    let currentUser = null;
+    let userDataListenerRef = null;
+    let collection = [];
+    let uploadedBase64 = '';
+    let photoCleared = false;
+    let pendingModalIcons = { make: '', brand: '' };
+
+    // Estado das Abas
+    let activeStatusTab = 'Resume';
+    let activeViewMode = 'all';
+    let collapsedGroups = {};
+
+    // Estado do Filtro Avançado
+    let isAdvancedFilterOpen = false;
+    let advancedFilters = {
+      make: [],
+      brand: [],
+      series: [],
+      brandYear: [],
+      arrivalMonth: [],
+      preSaleVendor: []
+    };
+
+    const ADVANCED_FILTER_FIELDS = [
+      { key: 'make',          label: 'Montadora',          icon: '🏭' },
+      { key: 'brand',         label: 'Marca da Miniatura', icon: '🏷️' },
+      { key: 'series',        label: 'Série',              icon: '📚' },
+      { key: 'brandYear',     label: 'Ano',                icon: '📆' },
+      { key: 'arrivalMonth',  label: 'Previsão de Chegada',icon: '📅' },
+      { key: 'preSaleVendor', label: 'Pré-venda com',      icon: '🤝' }
+    ];
+
+    let customLists = {
+      make: [],
+      model: [],
+      brand: [],
+      series: [],
+      vendor: []
+    };
+
+    let entityIcons = {
+      make: {},
+      brand: {}
+    };
+
+    const COMBO_FIELD_IDS = {
+      make: 'fieldMake',
+      model: 'fieldModel',
+      brand: 'fieldBrand',
+      series: 'fieldSeries',
+      vendor: 'fieldPreSaleVendor'
+    };
+
+    const STATUS_META = {
+      'Wishlist':   { label: 'Lista de Desejos', dot: 'bg-amber-400',   badge: 'bg-amber-900/40 text-amber-300 border-amber-600/40' },
+      'Trade/Sell': { label: 'Troca / Venda',    dot: 'bg-rose-400',    badge: 'bg-rose-900/40 text-rose-300 border-rose-600/40' },
+      'Pre-Sale':   { label: 'Pré-venda',        dot: 'bg-emerald-400', badge: 'bg-emerald-900/40 text-emerald-300 border-emerald-600/40' },
+      'Black Box':  { label: 'Caixa Preta',      dot: 'bg-zinc-400',    badge: 'bg-zinc-800 text-zinc-200 border-zinc-600' },
+      'Exposed':    { label: 'Exposto',          dot: 'bg-sky-400',     badge: 'bg-sky-900/40 text-sky-300 border-sky-600/40' }
+    };
+
+    const STATUS_TABS = [
+      { key: 'Resume',     label: 'Resumo',           icon: '📊' },
+      { key: 'Exposed',    label: 'Exposto',          icon: '🔵' },
+      { key: 'Pre-Sale',   label: 'Pré-venda',        icon: '🟢' },
+      { key: 'Wishlist',   label: 'Lista de Desejos', icon: '🟠' },
+      { key: 'Trade/Sell', label: 'Troca / Venda',    icon: '🔴' },
+      { key: 'Black Box',  label: 'Caixa Preta',      icon: '⚫' }
+    ];
+
+    function setSyncStatus(state) {
+      const badge = document.getElementById('syncStatusBadge');
+      if (!badge) return;
+      if (state === 'saving') {
+        badge.textContent = '• ⏳ Salvando...';
+        badge.className = 'text-[11px] text-amber-400';
+      } else if (state === 'error') {
+        badge.textContent = '• ⚠️ Erro de conexão';
+        badge.className = 'text-[11px] text-rose-400';
+      } else {
+        badge.textContent = '• ☁️ Sincronizado';
+        badge.className = 'text-[11px] text-emerald-400';
+      }
+    }
+
+    function getUserRef(subpath = '') {
+      if (!currentUser) return null;
+      const base = `users/${currentUser.uid}`;
+      return rtdb.ref(subpath ? `${base}/${subpath}` : base);
+    }
+
+    // --- AUTENTICAÇÃO ---
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errorBox = document.getElementById('loginErrorBox');
+      const btn = document.getElementById('loginSubmitBtn');
+
+      errorBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Entrando...';
+
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (err) {
+        errorBox.textContent = 'E-mail ou senha incorretos. Verifique o cadastro no Authentication do Firebase.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Entrar na Garagem';
+      }
+    });
+
+    async function logoutGarage() {
+      if (!confirm('Deseja sair da sua Garagem neste aparelho?')) return;
+      await auth.signOut();
+    }
+
+    auth.onAuthStateChanged((user) => {
+      document.getElementById('authLoadingScreen').classList.add('hidden');
+
+      if (userDataListenerRef) {
+        userDataListenerRef.off();
+        userDataListenerRef = null;
+      }
+
+      if (user) {
+        currentUser = user;
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('mainWorkspace').classList.remove('hidden');
+        startRealtimeSync();
+      } else {
+        currentUser = null;
+        collection = [];
+        document.getElementById('mainWorkspace').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+      }
+    });
+
+    // --- SINCRONIZAÇÃO EM TEMPO REAL COM REALTIME DATABASE ---
+    function startRealtimeSync() {
+      const ref = getUserRef();
+      if (!ref) return;
+      userDataListenerRef = ref;
+
+      ref.on('value', (snapshot) => {
+        const data = snapshot.val() || {};
+
+        // 1. Miniaturas
+        const rawCars = data.miniaturas || {};
+        collection = Object.values(rawCars).filter(Boolean);
+        collection.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        // 2. Ícones .png
+        const rawIcons = data.entityIcons || {};
+        entityIcons = {
+          make: (rawIcons.make && typeof rawIcons.make === 'object') ? rawIcons.make : {},
+          brand: (rawIcons.brand && typeof rawIcons.brand === 'object') ? rawIcons.brand : {}
+        };
+
+        // 3. Listas personalizadas
+        const rawLists = data.customLists || {};
+        customLists = {
+          make: Array.isArray(rawLists.make) ? rawLists.make : Object.values(rawLists.make || {}),
+          model: Array.isArray(rawLists.model) ? rawLists.model : Object.values(rawLists.model || {}),
+          brand: Array.isArray(rawLists.brand) ? rawLists.brand : Object.values(rawLists.brand || {}),
+          series: Array.isArray(rawLists.series) ? rawLists.series : Object.values(rawLists.series || {}),
+          vendor: Array.isArray(rawLists.vendor) ? rawLists.vendor : Object.values(rawLists.vendor || {})
+        };
+        syncListsFromCollection(false);
+
+        // 4. Banner
+        const savedBanner = data.bannerConfig || {};
+        if (savedBanner.sourceImage) {
+          bannerConfig = {
+            sourceImage: savedBanner.sourceImage || '',
+            croppedImage: savedBanner.croppedImage || savedBanner.sourceImage || '',
+            zoom: Number(savedBanner.zoom) || 1,
+            panX: typeof savedBanner.panX === 'number' ? savedBanner.panX : 0.5,
+            panY: typeof savedBanner.panY === 'number' ? savedBanner.panY : 0.5,
+            heightPreset: savedBanner.heightPreset || 'medium'
+          };
+        } else {
+          bannerConfig = {
+            sourceImage: '',
+            croppedImage: '',
+            zoom: 1,
+            panX: 0.5,
+            panY: 0.5,
+            heightPreset: 'medium'
+          };
+        }
+
+        renderGarageBanner();
+        renderAdvancedFiltersUI();
+        updateDashboard();
+        renderPreSaleTimeline();
+        renderTabsBars();
+        renderContent();
+        setSyncStatus('synced');
+      }, (err) => {
+        console.error('Erro na sincronização:', err);
+        setSyncStatus('error');
+      });
+    }
+
+    async function saveCarRecord(car) {
+      const ref = getUserRef(`miniaturas/${car.id}`);
+      if (!ref) return;
+      setSyncStatus('saving');
+      await ref.set(car);
+      setSyncStatus('synced');
+    }
+
+    async function deleteCarRecord(id) {
+      const ref = getUserRef(`miniaturas/${id}`);
+      if (!ref) return;
+      setSyncStatus('saving');
+      await ref.remove();
+      setSyncStatus('synced');
+    }
+
+    // --- ÍCONES .PNG DE MONTADORA E MARCA DA MINIATURA ---
+    async function saveEntityIcons() {
+      const ref = getUserRef('entityIcons');
+      if (!ref) return;
+      setSyncStatus('saving');
+      await ref.set(entityIcons);
+      setSyncStatus('synced');
+    }
+
+    function normalizeKey(name) {
+      // Realtime Database não aceita caracteres . $ # [ ] / nas chaves
+      return (name || '').trim().toLowerCase().replace(/[.$#\[\]\/]/g, '_');
+    }
+
+    function getEntityIcon(category, name) {
+      const k = normalizeKey(name);
+      if (!k || !entityIcons[category]) return '';
+      return entityIcons[category][k] || '';
+    }
+
+    async function setEntityIcon(category, name, dataUrl) {
+      const k = normalizeKey(name);
+      if (!k || !entityIcons[category]) return;
+      if (dataUrl) {
+        entityIcons[category][k] = dataUrl;
+      } else {
+        delete entityIcons[category][k];
+      }
+      await saveEntityIcons();
+    }
+
+    function resizePngIcon(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxDim = 96;
+            const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+            canvas.width = Math.max(1, Math.round(img.width * ratio));
+            canvas.height = Math.max(1, Math.round(img.height * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateModalEntityIconUI(category) {
+      const input = document.getElementById(COMBO_FIELD_IDS[category]);
+      const img = document.getElementById(`iconPreview_${category}`);
+      const actionRow = document.getElementById(`iconActionRow_${category}`);
+      if (!input || !img || !actionRow) return;
+
+      const val = input.value.trim();
+      const iconData = pendingModalIcons[category] || getEntityIcon(category, val);
+
+      if (iconData) {
+        img.src = iconData;
+        img.classList.remove('hidden');
+        input.classList.remove('pl-3');
+        input.classList.add('pl-9');
+        actionRow.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        input.classList.remove('pl-9');
+        input.classList.add('pl-3');
+        actionRow.classList.add('hidden');
+      }
+    }
+
+    function onEntityInput(category) {
+      filterComboDropdown(category);
+      updateModalEntityIconUI(category);
+    }
+
+    async function handleEntityIconUpload(category, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const pngData = await resizePngIcon(file);
+      pendingModalIcons[category] = pngData;
+      const currentName = document.getElementById(COMBO_FIELD_IDS[category]).value.trim();
+      if (currentName) {
+        await setEntityIcon(category, currentName, pngData);
+      }
+      updateModalEntityIconUI(category);
+      event.target.value = '';
+    }
+
+    async function removeEntityIconFromField(category) {
+      pendingModalIcons[category] = '';
+      const currentName = document.getElementById(COMBO_FIELD_IDS[category]).value.trim();
+      if (currentName) {
+        await setEntityIcon(category, currentName, '');
+      }
+      updateModalEntityIconUI(category);
+    }
+
+    function renderEntityIconTag(category, name, sizeClass = 'w-4 h-4') {
+      const src = getEntityIcon(category, name);
+      if (!src) return '';
+      return `<img src="${src}" alt="" class="${sizeClass} object-contain inline-block shrink-0" />`;
+    }
+
+    // --- GERENCIAMENTO DAS LISTAS PERSONALIZÁVEIS ---
+    async function saveCustomLists() {
+      const ref = getUserRef('customLists');
+      if (!ref) return;
+      setSyncStatus('saving');
+      await ref.set(customLists);
+      setSyncStatus('synced');
+    }
+
+    async function registerOption(category, value, persist = true) {
+      const clean = (value || '').trim();
+      if (!clean) return;
+      if (!Array.isArray(customLists[category])) customLists[category] = [];
+      const exists = customLists[category].some(item => item.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        customLists[category].push(clean);
+        customLists[category].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        if (persist) await saveCustomLists();
+      }
+    }
+
+    function syncListsFromCollection(persist = true) {
+      let changed = false;
+      collection.forEach(item => {
+        [
+          ['make', item.make],
+          ['model', item.model],
+          ['brand', item.brand],
+          ['series', item.series],
+          ['vendor', item.preSaleVendor]
+        ].forEach(([key, val]) => {
+          const clean = (val || '').trim();
+          if (clean && !customLists[key].some(x => x.toLowerCase() === clean.toLowerCase())) {
+            customLists[key].push(clean);
+            changed = true;
+          }
+        });
+      });
+      if (changed) {
+        Object.keys(customLists).forEach(k => customLists[k].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+        if (persist) saveCustomLists();
+      }
+    }
+
+    // --- DROPDOWN PERSONALIZADO ---
+    function closeAllComboDropdowns() {
+      Object.keys(COMBO_FIELD_IDS).forEach(key => {
+        const dd = document.getElementById(`dropdown_${key}`);
+        if (dd) dd.classList.add('hidden');
+      });
+    }
+
+    function openComboDropdown(category) {
+      closeAllComboDropdowns();
+      renderComboDropdown(category, '');
+      const dd = document.getElementById(`dropdown_${category}`);
+      if (dd) dd.classList.remove('hidden');
+    }
+
+    function toggleComboDropdown(category) {
+      const dd = document.getElementById(`dropdown_${category}`);
+      if (!dd) return;
+      const isHidden = dd.classList.contains('hidden');
+      closeAllComboDropdowns();
+      if (isHidden) {
+        renderComboDropdown(category, '');
+        dd.classList.remove('hidden');
+        document.getElementById(COMBO_FIELD_IDS[category]).focus();
+      }
+    }
+
+    function filterComboDropdown(category) {
+      const input = document.getElementById(COMBO_FIELD_IDS[category]);
+      const dd = document.getElementById(`dropdown_${category}`);
+      if (!input || !dd) return;
+      renderComboDropdown(category, input.value);
+      dd.classList.remove('hidden');
+    }
+
+    function renderComboDropdown(category, filterText) {
+      const dd = document.getElementById(`dropdown_${category}`);
+      if (!dd) return;
+      const q = (filterText || '').trim().toLowerCase();
+      const items = customLists[category] || [];
+      const matches = q ? items.filter(v => v.toLowerCase().includes(q)) : items;
+
+      if (matches.length === 0) {
+        dd.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400 italic">
+          ${items.length === 0 ? 'Nenhuma opção salva ainda — digite para cadastrar.' : 'Nenhuma opção encontrada — será salva ao confirmar.'}
+        </div>`;
+        return;
+      }
+
+      dd.innerHTML = matches.map(val => {
+        const iconHtml = (category === 'make' || category === 'brand')
+          ? renderEntityIconTag(category, val, 'w-4 h-4')
+          : '';
+        return `
+          <button type="button" onmousedown="selectComboOption('${category}', '${escapeAttr(val)}')"
+            class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/20 hover:text-amber-300 border-b border-slate-800/60 last:border-b-0 cursor-pointer transition flex items-center gap-2">
+            ${iconHtml}
+            <span>${escapeHtml(val)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectComboOption(category, value) {
+      const input = document.getElementById(COMBO_FIELD_IDS[category]);
+      if (input) input.value = value;
+      closeAllComboDropdowns();
+      if (category === 'make' || category === 'brand') {
+        updateModalEntityIconUI(category);
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[id^="dropdown_"]') && !e.target.closest('[id^="fieldMake"], [id^="fieldModel"], [id^="fieldBrand"], [id^="fieldSeries"], [id^="fieldPreSaleVendor"]') && !e.target.closest('button[onclick^="toggleComboDropdown"]')) {
+        closeAllComboDropdowns();
+      }
+    });
+
+    // --- ABAS DE STATUS E VISUALIZAÇÃO ---
+    function renderTabsBars() {
+      const counts = {
+        Resume: collection.length,
+        Exposed: collection.filter(c => c.status === 'Exposed').length,
+        'Pre-Sale': collection.filter(c => c.status === 'Pre-Sale').length,
+        Wishlist: collection.filter(c => c.status === 'Wishlist').length,
+        'Trade/Sell': collection.filter(c => c.status === 'Trade/Sell').length,
+        'Black Box': collection.filter(c => c.status === 'Black Box').length
+      };
+
+      const statusBar = document.getElementById('statusTabsBar');
+      statusBar.innerHTML = STATUS_TABS.map(tab => {
+        const isActive = activeStatusTab === tab.key;
+        return `
+          <button type="button" onclick="selectStatusTab('${tab.key}')"
+            class="px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition cursor-pointer ${
+              isActive
+                ? 'bg-slate-800 text-white border border-amber-500/40 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border border-transparent'
+            }">
+            <span>${tab.icon}</span>
+            <span>${tab.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+              isActive ? 'bg-amber-500/20 text-amber-300 font-bold' : 'bg-slate-900 text-slate-400'
+            }">${counts[tab.key] || 0}</span>
+          </button>
+        `;
+      }).join('');
+
+      const viewModes = [
+        { key: 'all',      label: 'Todos',          icon: '☰' },
+        { key: 'byMake',   label: 'Por Montadora',  icon: '🏭' },
+        { key: 'byBrand',  label: 'Por Marca Mini', icon: '🏷️' }
+      ];
+      if (activeStatusTab === 'Resume') {
+        viewModes.push({ key: 'byStatus', label: 'Por Status', icon: '📌' });
+      } else if (activeViewMode === 'byStatus') {
+        activeViewMode = 'all';
+      }
+
+      const viewBar = document.getElementById('viewModeTabsBar');
+      viewBar.innerHTML = viewModes.map(vm => {
+        const isActive = activeViewMode === vm.key;
+        return `
+          <button type="button" onclick="selectViewMode('${vm.key}')"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+              isActive
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
+                : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 border border-slate-800'
+            }">
+            <span>${vm.icon}</span>
+            <span>${vm.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      const isGrouped = activeViewMode !== 'all';
+      document.getElementById('expandAllBtn').classList.toggle('hidden', !isGrouped);
+      document.getElementById('groupDivider').classList.toggle('hidden', !isGrouped);
+      document.getElementById('collapseAllBtn').classList.toggle('hidden', !isGrouped);
+    }
+
+    function selectStatusTab(statusKey) {
+      activeStatusTab = statusKey;
+      renderTabsBars();
+      renderPreSaleTimeline();
+      renderContent();
+    }
+
+    function selectViewMode(modeKey) {
+      activeViewMode = modeKey;
+      renderTabsBars();
+      renderContent();
+    }
+
+    function toggleGroupCollapse(groupId) {
+      collapsedGroups[groupId] = !collapsedGroups[groupId];
+      renderContent();
+    }
+
+    function toggleAllGroups(expand) {
+      if (expand) {
+        collapsedGroups = {};
+      } else {
+        document.querySelectorAll('[data-group-key]').forEach(el => {
+          collapsedGroups[el.getAttribute('data-group-key')] = true;
+        });
+      }
+      renderContent();
+    }
+
+    // --- FILTRO AVANÇADO MULTI-SELEÇÃO ---
+    function toggleAdvancedFilterPanel() {
+      isAdvancedFilterOpen = !isAdvancedFilterOpen;
+      document.getElementById('advancedFilterPanel').classList.toggle('hidden', !isAdvancedFilterOpen);
+      document.getElementById('advancedFilterArrow').textContent = isAdvancedFilterOpen ? '▲' : '▼';
+    }
+
+    function getAdvancedFilterOptions(fieldKey) {
+      const valuesSet = new Set();
+      let hasEmptyArrival = false;
+
+      collection.forEach(item => {
+        if (fieldKey === 'arrivalMonth') {
+          if (item.status === 'Pre-Sale') {
+            if (item.arrivalMonth) valuesSet.add(item.arrivalMonth);
+            else hasEmptyArrival = true;
+          }
+        } else {
+          const val = (item[fieldKey] || '').trim();
+          if (val) valuesSet.add(val);
+        }
+      });
+
+      const list = [...valuesSet].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      if (fieldKey === 'arrivalMonth' && hasEmptyArrival) {
+        list.push('Sem data');
+      }
+      return list;
+    }
+
+    function formatFilterValueLabel(fieldKey, val) {
+      if (fieldKey === 'arrivalMonth') {
+        return val === 'Sem data' ? 'Sem data definida' : formatMonthLabel(val);
+      }
+      return val;
+    }
+
+    function toggleAdvancedFilterOption(fieldKey, value) {
+      const arr = advancedFilters[fieldKey];
+      const idx = arr.indexOf(value);
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+      } else {
+        arr.push(value);
+      }
+      renderAdvancedFiltersUI();
+      renderPreSaleTimeline();
+      renderContent();
+    }
+
+    function clearSingleAdvancedCategory(fieldKey) {
+      advancedFilters[fieldKey] = [];
+      renderAdvancedFiltersUI();
+      renderPreSaleTimeline();
+      renderContent();
+    }
+
+    function clearAllAdvancedFilters() {
+      Object.keys(advancedFilters).forEach(k => {
+        advancedFilters[k] = [];
+      });
+      renderAdvancedFiltersUI();
+      renderPreSaleTimeline();
+      renderContent();
+    }
+
+    function renderAdvancedFiltersUI() {
+      const grid = document.getElementById('advancedFilterGrid');
+      const tagsBar = document.getElementById('activeAdvancedTagsBar');
+      const badge = document.getElementById('advancedFilterBadge');
+      const clearBtn = document.getElementById('clearAdvancedFiltersBtn');
+
+      Object.keys(advancedFilters).forEach(key => {
+        const valid = new Set(getAdvancedFilterOptions(key));
+        advancedFilters[key] = advancedFilters[key].filter(v => valid.has(v));
+      });
+
+      const totalSelected = Object.values(advancedFilters).reduce((sum, arr) => sum + arr.length, 0);
+      badge.textContent = totalSelected;
+      badge.classList.toggle('hidden', totalSelected === 0);
+      clearBtn.classList.toggle('hidden', totalSelected === 0);
+
+      if (totalSelected === 0) {
+        tagsBar.innerHTML = '';
+        tagsBar.classList.add('hidden');
+      } else {
+        tagsBar.classList.remove('hidden');
+        const pills = [];
+        ADVANCED_FILTER_FIELDS.forEach(f => {
+          advancedFilters[f.key].forEach(val => {
+            const display = formatFilterValueLabel(f.key, val);
+            pills.push(`
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200">
+                <span class="text-slate-400">${f.label}:</span>
+                <strong class="font-semibold text-amber-300">${escapeHtml(display)}</strong>
+                <button type="button" onclick="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(val)}')"
+                  class="text-amber-300 hover:text-white font-bold ml-0.5 cursor-pointer" title="Remover filtro">×</button>
+              </span>
+            `);
+          });
+        });
+        tagsBar.innerHTML = pills.join('');
+      }
+
+      grid.innerHTML = ADVANCED_FILTER_FIELDS.map(f => {
+        const options = getAdvancedFilterOptions(f.key);
+        const selected = advancedFilters[f.key];
+        return `
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <span>${f.icon}</span>
+                <span>${f.label}</span>
+                ${selected.length > 0 ? `<span class="text-amber-400">(${selected.length})</span>` : ''}
+              </span>
+              ${selected.length > 0 ? `
+                <button type="button" onclick="clearSingleAdvancedCategory('${f.key}')"
+                  class="text-[11px] text-slate-400 hover:text-amber-400 cursor-pointer">Limpar</button>
+              ` : ''}
+            </div>
+            <div class="max-h-36 overflow-y-auto space-y-1 pr-1">
+              ${options.length === 0
+                ? '<p class="text-[11px] text-slate-500 italic">Nenhuma opção cadastrada.</p>'
+                : options.map(opt => {
+                  const isChecked = selected.includes(opt);
+                  const display = formatFilterValueLabel(f.key, opt);
+                  const iconHtml = (f.key === 'make' || f.key === 'brand')
+                    ? renderEntityIconTag(f.key, opt, 'w-3.5 h-3.5')
+                    : '';
+                  return `
+                    <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+                      isChecked
+                        ? 'bg-amber-500/20 text-amber-200 border border-amber-500/35'
+                        : 'hover:bg-slate-900 text-slate-300 border border-transparent'
+                    }">
+                      <input type="checkbox" ${isChecked ? 'checked' : ''}
+                        onchange="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(opt)}')"
+                        class="rounded accent-amber-500 cursor-pointer" />
+                      ${iconHtml}
+                      <span class="truncate">${escapeHtml(display)}</span>
+                    </label>
+                  `;
+                }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- BANNER PERSONALIZÁVEL COM RECORTE INTERATIVO ---
+    let bannerConfig = {
+      sourceImage: '',
+      croppedImage: '',
+      zoom: 1,
+      panX: 0.5,
+      panY: 0.5,
+      heightPreset: 'medium'
+    };
+
+    let draftBanner = null;
+    let isDraggingCrop = false;
+    let dragStartPointer = { x: 0, y: 0 };
+    let dragStartPan = { x: 0.5, y: 0.5 };
+    let bannerPasteArmed = false;
+
+    const BANNER_HEIGHT_CLASSES = {
+      compact: 'h-32 sm:h-36',
+      medium: 'h-40 sm:h-52',
+      tall: 'h-52 sm:h-64'
+    };
+
+    const CROP_STAGE_HEIGHT_CLASSES = {
+      compact: 'h-36',
+      medium: 'h-52',
+      tall: 'h-64'
+    };
+
+    function renderGarageBanner() {
+      const emptyEl = document.getElementById('bannerEmptyState');
+      const activeEl = document.getElementById('bannerActiveState');
+      const viewport = document.getElementById('bannerViewport');
+      const imgEl = document.getElementById('bannerRenderedImg');
+
+      if (!bannerConfig.croppedImage && !bannerConfig.sourceImage) {
+        emptyEl.classList.remove('hidden');
+        activeEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      activeEl.classList.remove('hidden');
+      viewport.className = `relative w-full ${BANNER_HEIGHT_CLASSES[bannerConfig.heightPreset] || BANNER_HEIGHT_CLASSES.medium} overflow-hidden bg-slate-950 select-none`;
+      imgEl.src = bannerConfig.croppedImage || bannerConfig.sourceImage;
+    }
+
+    function armBannerPaste(btnEl = null) {
+      bannerPasteArmed = true;
+      if (btnEl) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = '📋 Aperte Ctrl+V agora!';
+        setTimeout(() => {
+          if (btnEl.isConnected) btnEl.textContent = orig;
+        }, 2500);
+      }
+    }
+
+    function readImageAsHighResDataUrl(blobOrFile) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxWidth = 1800;
+            const ratio = Math.min(1, maxWidth / img.width);
+            canvas.width = Math.round(img.width * ratio);
+            canvas.height = Math.round(img.height * ratio);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.88));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(blobOrFile);
+      });
+    }
+
+    async function loadNewBannerImage(blobOrFile) {
+      const dataUrl = await readImageAsHighResDataUrl(blobOrFile);
+      draftBanner = {
+        sourceImage: dataUrl,
+        croppedImage: dataUrl,
+        zoom: 1,
+        panX: 0.5,
+        panY: 0.5,
+        heightPreset: bannerConfig.heightPreset || 'medium'
+      };
+      openBannerCropModal(true);
+    }
+
+    async function handleBannerFileUpload(event, alreadyInModal = false) {
+      const file = event.target.files[0];
+      if (!file) return;
+      await loadNewBannerImage(file);
+      event.target.value = '';
+    }
+
+    function openBannerCropModal(useExistingDraft = false) {
+      if (!useExistingDraft) {
+        draftBanner = { ...bannerConfig };
+      }
+      if (!draftBanner || !draftBanner.sourceImage) return;
+
+      const modal = document.getElementById('bannerCropModal');
+      const stage = document.getElementById('cropStage');
+      const stageImg = document.getElementById('cropStageImg');
+      const zoomSlider = document.getElementById('cropZoomSlider');
+      const heightSelect = document.getElementById('cropHeightSelect');
+
+      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[draftBanner.heightPreset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner`;
+      zoomSlider.value = Math.round(draftBanner.zoom * 100);
+      document.getElementById('cropZoomLabel').textContent = `${Math.round(draftBanner.zoom * 100)}%`;
+      heightSelect.value = draftBanner.heightPreset;
+
+      modal.classList.remove('hidden');
+      stageImg.onload = () => positionCropStageImage();
+      stageImg.src = draftBanner.sourceImage;
+      if (stageImg.complete) positionCropStageImage();
+    }
+
+    function closeBannerCropModal() {
+      isDraggingCrop = false;
+      draftBanner = null;
+      document.getElementById('bannerCropModal').classList.add('hidden');
+    }
+
+    function getCropGeometry(stageW, stageH, natW, natH, zoom) {
+      const baseScale = Math.max(stageW / natW, stageH / natH);
+      const scale = baseScale * zoom;
+      const dispW = natW * scale;
+      const dispH = natH * scale;
+      const maxOffsetX = Math.max(0, dispW - stageW);
+      const maxOffsetY = Math.max(0, dispH - stageH);
+      return { dispW, dispH, maxOffsetX, maxOffsetY };
+    }
+
+    function positionCropStageImage() {
+      if (!draftBanner) return;
+      const stage = document.getElementById('cropStage');
+      const stageImg = document.getElementById('cropStageImg');
+      const stageW = stage.clientWidth;
+      const stageH = stage.clientHeight;
+      const natW = stageImg.naturalWidth || 1600;
+      const natH = stageImg.naturalHeight || 900;
+
+      const { dispW, dispH, maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, draftBanner.zoom);
+      const left = -maxOffsetX * draftBanner.panX;
+      const top = -maxOffsetY * draftBanner.panY;
+
+      stageImg.style.width = `${dispW}px`;
+      stageImg.style.height = `${dispH}px`;
+      stageImg.style.left = `${left}px`;
+      stageImg.style.top = `${top}px`;
+    }
+
+    function updateBannerZoom(val) {
+      if (!draftBanner) return;
+      draftBanner.zoom = Math.max(1, Math.min(3.2, Number(val) / 100));
+      document.getElementById('cropZoomLabel').textContent = `${Math.round(draftBanner.zoom * 100)}%`;
+      positionCropStageImage();
+    }
+
+    function updateBannerHeightPreset(preset) {
+      if (!draftBanner) return;
+      draftBanner.heightPreset = preset;
+      const stage = document.getElementById('cropStage');
+      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[preset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner`;
+      positionCropStageImage();
+    }
+
+    function resetBannerTransform() {
+      if (!draftBanner) return;
+      draftBanner.zoom = 1;
+      draftBanner.panX = 0.5;
+      draftBanner.panY = 0.5;
+      document.getElementById('cropZoomSlider').value = 100;
+      document.getElementById('cropZoomLabel').textContent = '100%';
+      positionCropStageImage();
+    }
+
+    function renderCroppedBannerDataUrl(stageImg, stageW, stageH, cfg) {
+      const natW = stageImg.naturalWidth || 1600;
+      const natH = stageImg.naturalHeight || 900;
+      const { dispW, dispH, maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, cfg.zoom);
+
+      const offsetX = maxOffsetX * cfg.panX;
+      const offsetY = maxOffsetY * cfg.panY;
+
+      const srcX = (offsetX / dispW) * natW;
+      const srcY = (offsetY / dispH) * natH;
+      const srcW = (stageW / dispW) * natW;
+      const srcH = (stageH / dispH) * natH;
+
+      const outW = Math.min(1600, Math.max(900, Math.round(srcW)));
+      const outH = Math.max(120, Math.round(outW * (stageH / stageW)));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(stageImg, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
+      return canvas.toDataURL('image/jpeg', 0.88);
+    }
+
+    async function saveBannerCrop() {
+      const currentDraft = draftBanner ? { ...draftBanner } : { ...bannerConfig };
+      if (!currentDraft.sourceImage) {
+        closeBannerCropModal();
+        return;
+      }
+
+      const stage = document.getElementById('cropStage');
+      const stageImg = document.getElementById('cropStageImg');
+      const stageW = (stage && stage.clientWidth) ? stage.clientWidth : 800;
+      const stageH = (stage && stage.clientHeight) ? stage.clientHeight : 208;
+
+      let croppedUrl = currentDraft.croppedImage || currentDraft.sourceImage;
+      try {
+        if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+          croppedUrl = renderCroppedBannerDataUrl(stageImg, stageW, stageH, currentDraft);
+        } else {
+          croppedUrl = await new Promise((resolve) => {
+            const tempImg = new Image();
+            tempImg.onload = () => {
+              try {
+                resolve(renderCroppedBannerDataUrl(tempImg, stageW, stageH, currentDraft));
+              } catch (_) {
+                resolve(currentDraft.sourceImage);
+              }
+            };
+            tempImg.onerror = () => resolve(currentDraft.sourceImage);
+            tempImg.src = currentDraft.sourceImage;
+          });
+        }
+      } catch (err) {
+        croppedUrl = currentDraft.sourceImage;
+      }
+
+      bannerConfig = {
+        ...currentDraft,
+        croppedImage: croppedUrl
+      };
+
+      const ref = getUserRef('bannerConfig');
+      if (ref) {
+        setSyncStatus('saving');
+        await ref.set(bannerConfig);
+        setSyncStatus('synced');
+      }
+
+      renderGarageBanner();
+      closeBannerCropModal();
+    }
+
+    async function removeGarageBanner() {
+      if (!confirm('Deseja remover o banner da garagem?')) return;
+      bannerConfig = {
+        sourceImage: '',
+        croppedImage: '',
+        zoom: 1,
+        panX: 0.5,
+        panY: 0.5,
+        heightPreset: 'medium'
+      };
+      const ref = getUserRef('bannerConfig');
+      if (ref) {
+        setSyncStatus('saving');
+        await ref.remove();
+        setSyncStatus('synced');
+      }
+      renderGarageBanner();
+    }
+
+    (function initCropDragHandlers() {
+      const stage = document.getElementById('cropStage');
+      const stageImg = document.getElementById('cropStageImg');
+      if (!stage || !stageImg) return;
+
+      const startDrag = (clientX, clientY) => {
+        if (!draftBanner) return;
+        isDraggingCrop = true;
+        dragStartPointer = { x: clientX, y: clientY };
+        dragStartPan = { x: draftBanner.panX, y: draftBanner.panY };
+      };
+
+      const moveDrag = (clientX, clientY) => {
+        if (!isDraggingCrop || !draftBanner) return;
+        const stageW = stage.clientWidth;
+        const stageH = stage.clientHeight;
+        const natW = stageImg.naturalWidth || 1600;
+        const natH = stageImg.naturalHeight || 900;
+        const { maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, draftBanner.zoom);
+
+        const dx = clientX - dragStartPointer.x;
+        const dy = clientY - dragStartPointer.y;
+
+        if (maxOffsetX > 0) {
+          draftBanner.panX = Math.max(0, Math.min(1, dragStartPan.x - dx / maxOffsetX));
+        }
+        if (maxOffsetY > 0) {
+          draftBanner.panY = Math.max(0, Math.min(1, dragStartPan.y - dy / maxOffsetY));
+        }
+        positionCropStageImage();
+      };
+
+      const endDrag = () => {
+        isDraggingCrop = false;
+      };
+
+      stage.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        startDrag(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', endDrag);
+
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (isDraggingCrop && e.touches.length === 1) {
+          moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', endDrag);
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('bannerCropModal').classList.contains('hidden')) {
+          positionCropStageImage();
+        }
+      });
+    })();
+
+    // --- DASHBOARD E RENDERIZAÇÃO ---
+    function formatBRL(num) {
+      return (Number(num) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym || !ym.includes('-')) return ym;
+      const [year, month] = ym.split('-');
+      const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const idx = parseInt(month, 10) - 1;
+      return `${months[idx] || month}/${year}`;
+    }
+
+    function updateDashboard() {
+      const completed = collection.filter(c => c.status === 'Black Box' || c.status === 'Exposed');
+      const blackBoxCount = collection.filter(c => c.status === 'Black Box').length;
+      const exposedCount = collection.filter(c => c.status === 'Exposed').length;
+
+      const acquired = collection.filter(c => c.status !== 'Wishlist' && c.status !== 'None');
+      const totalSpent = acquired.reduce((sum, c) => sum + (parseFloat(c.value) || 0), 0);
+
+      const preSales = collection.filter(c => c.status === 'Pre-Sale');
+      const preSaleTotal = preSales.reduce((sum, c) => sum + (parseFloat(c.value) || 0), 0);
+
+      document.getElementById('kpiOwned').textContent = completed.length;
+      document.getElementById('kpiStatusSub').textContent = `${blackBoxCount} Caixa Preta • ${exposedCount} Expostos`;
+      document.getElementById('kpiTotalSpent').textContent = formatBRL(totalSpent);
+      document.getElementById('kpiPreSaleCount').textContent = preSales.length;
+      document.getElementById('kpiPreSaleValue').textContent = `${formatBRL(preSaleTotal)} em pré-vendas`;
+    }
+
+    function renderPreSaleTimeline() {
+      const preSales = collection.filter(c => c.status === 'Pre-Sale');
+      const section = document.getElementById('preSaleTimelineSection');
+      const grid = document.getElementById('preSaleMonthsGrid');
+
+      if (activeStatusTab !== 'Pre-Sale' || preSales.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      const grouped = {};
+      preSales.forEach(item => {
+        const key = item.arrivalMonth || 'Sem data';
+        if (!grouped[key]) grouped[key] = { count: 0, total: 0 };
+        grouped[key].count += 1;
+        grouped[key].total += parseFloat(item.value) || 0;
+      });
+
+      const sortedKeys = Object.keys(grouped).sort((a, b) => {
+        if (a === 'Sem data') return 1;
+        if (b === 'Sem data') return -1;
+        return a.localeCompare(b);
+      });
+
+      const selectedMonths = advancedFilters.arrivalMonth;
+      document.getElementById('clearMonthBtn').classList.toggle('hidden', selectedMonths.length === 0);
+
+      grid.innerHTML = sortedKeys.map(key => {
+        const label = key === 'Sem data' ? 'Sem mês definido' : formatMonthLabel(key);
+        const isSelected = selectedMonths.includes(key);
+        return `
+          <button onclick="filterByArrivalMonth('${key}')"
+            class="px-3.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+              isSelected
+                ? 'bg-amber-500/25 border-amber-400 text-white'
+                : 'bg-slate-900/90 border-slate-700/80 hover:border-amber-500/50 text-slate-200'
+            }">
+            <div class="text-xs font-bold text-amber-400">${label}</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">${grouped[key].count} mini(s) • ${formatBRL(grouped[key].total)}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function filterByArrivalMonth(monthKey) {
+      toggleAdvancedFilterOption('arrivalMonth', monthKey);
+    }
+
+    function clearMonthFilter() {
+      clearSingleAdvancedCategory('arrivalMonth');
+    }
+
+    function buildCardHtml(item) {
+      const mediaInner = item.photo
+        ? `<img src="${item.photo}" alt="${escapeHtml(item.model)}" class="w-full h-44 object-contain bg-slate-950 p-1.5" />`
+        : `<div class="w-full h-44 bg-slate-950 flex items-center justify-center text-slate-700 text-4xl">🚘</div>`;
+
+      const brandIcon = renderEntityIconTag('brand', item.brand, 'w-3.5 h-3.5');
+      const brandBadge = item.brand
+        ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[11px] font-semibold text-amber-300 shadow">${brandIcon}<span>${escapeHtml(item.brand)}</span></span>`
+        : '';
+      const yearBadge = item.brandYear
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[11px] font-semibold text-slate-200 shadow">${escapeHtml(item.brandYear)}</span>`
+        : '';
+
+      const photoOverlay = (brandBadge || yearBadge)
+        ? `<div class="pointer-events-none flex items-start justify-between gap-2 p-2.5">
+             <div class="flex items-center gap-1.5 min-w-0">${brandBadge}</div>
+             <div class="shrink-0">${yearBadge}</div>
+           </div>`
+        : '';
+
+      const photoBlock = `
+        <div class="relative bg-slate-950">
+          ${mediaInner}
+          ${photoOverlay ? `<div class="absolute inset-x-0 top-0">${photoOverlay}</div>` : ''}
+        </div>
+      `;
+
+      const isPreSale = item.status === 'Pre-Sale';
+      const hasPreSaleInfo = isPreSale && (item.arrivalMonth || item.preSaleVendor);
+      const preSaleTags = hasPreSaleInfo
+        ? `<div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap gap-1.5">
+             ${item.arrivalMonth ? `<span class="inline-block px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-medium">📅 Chegada: ${formatMonthLabel(item.arrivalMonth)}</span>` : ''}
+             ${item.preSaleVendor ? `<span class="inline-block px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
+           </div>`
+        : '';
+
+      return `
+        <div onclick="openDetailModal('${item.id}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 transition cursor-pointer group">
+          <div>
+            ${photoBlock}
+            <div class="p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
+                ${escapeHtml(item.make || 'Montadora')}
+              </p>
+              <h3 class="font-bold text-white text-base leading-snug mt-0.5 group-hover:text-amber-400 transition">
+                ${escapeHtml(item.model || 'Sem modelo')}
+              </h3>
+              ${item.carName ? `
+                <p class="text-xs text-slate-300 mt-1 line-clamp-2">
+                  ${escapeHtml(item.carName)}
+                </p>` : ''}
+              ${preSaleTags}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function compareGroupedItems(a, b) {
+      const makeCmp = (a.make || '').trim().localeCompare((b.make || '').trim(), 'pt-BR', { sensitivity: 'base' });
+      if (makeCmp !== 0) return makeCmp;
+
+      const modelCmp = (a.model || '').trim().localeCompare((b.model || '').trim(), 'pt-BR', { sensitivity: 'base' });
+      if (modelCmp !== 0) return modelCmp;
+
+      const nameCmp = (a.carName || '').trim().localeCompare((b.carName || '').trim(), 'pt-BR', { sensitivity: 'base' });
+      if (nameCmp !== 0) return nameCmp;
+
+      return (a.brandYear || '').trim().localeCompare((b.brandYear || '').trim(), 'pt-BR', { numeric: true, sensitivity: 'base' });
+    }
+
+    function renderContent() {
+      const query = document.getElementById('filterSearch').value.toLowerCase();
+
+      const filtered = collection.filter(item => {
+        const tabMatch = activeStatusTab === 'Resume' || item.status === activeStatusTab;
+        const textMatch = !query || [item.carName, item.make, item.model, item.brand, item.series, item.serialNumber, item.brandYear, item.preSaleVendor]
+          .some(v => (v || '').toLowerCase().includes(query));
+
+        const makeMatch = advancedFilters.make.length === 0 || advancedFilters.make.includes((item.make || '').trim());
+        const brandMatch = advancedFilters.brand.length === 0 || advancedFilters.brand.includes((item.brand || '').trim());
+        const seriesMatch = advancedFilters.series.length === 0 || advancedFilters.series.includes((item.series || '').trim());
+        const yearMatch = advancedFilters.brandYear.length === 0 || advancedFilters.brandYear.includes((item.brandYear || '').trim());
+        const vendorMatch = advancedFilters.preSaleVendor.length === 0 || advancedFilters.preSaleVendor.includes((item.preSaleVendor || '').trim());
+
+        const itemArrivalKey = item.arrivalMonth || 'Sem data';
+        const monthMatch = advancedFilters.arrivalMonth.length === 0 ||
+          (item.status === 'Pre-Sale' && advancedFilters.arrivalMonth.includes(itemArrivalKey));
+
+        return tabMatch && textMatch && makeMatch && brandMatch && seriesMatch && yearMatch && vendorMatch && monthMatch;
+      });
+
+      const container = document.getElementById('garageContent');
+      const empty = document.getElementById('emptyBanner');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      if (activeViewMode === 'all') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            ${filtered.map(buildCardHtml).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(item => {
+        let key = '';
+        let label = '';
+        let iconHtml = '';
+        let badgeClass = 'bg-slate-800 text-amber-300 border-slate-700';
+
+        if (activeViewMode === 'byMake') {
+          key = (item.make || 'Sem Montadora').trim();
+          label = key;
+          iconHtml = renderEntityIconTag('make', key, 'w-4 h-4');
+        } else if (activeViewMode === 'byBrand') {
+          key = (item.brand || 'Sem Marca').trim();
+          label = key;
+          iconHtml = renderEntityIconTag('brand', key, 'w-4 h-4');
+        } else if (activeViewMode === 'byStatus') {
+          key = item.status || 'Wishlist';
+          const meta = STATUS_META[key] || { label: key, badge: badgeClass };
+          label = meta.label;
+          badgeClass = meta.badge;
+        }
+
+        if (!groups[key]) {
+          groups[key] = { key, label, iconHtml, badgeClass, items: [], totalValue: 0 };
+        }
+        groups[key].items.push(item);
+        groups[key].totalValue += parseFloat(item.value) || 0;
+      });
+
+      const statusOrder = ['Wishlist', 'Trade/Sell', 'Pre-Sale', 'Black Box', 'Exposed'];
+      const sortedGroups = Object.values(groups).sort((a, b) => {
+        if (activeViewMode === 'byStatus') {
+          return statusOrder.indexOf(a.key) - statusOrder.indexOf(b.key);
+        }
+        return a.label.localeCompare(b.label, 'pt-BR');
+      });
+
+      sortedGroups.forEach(grp => grp.items.sort(compareGroupedItems));
+
+      container.innerHTML = `<div class="space-y-4">` + sortedGroups.map(grp => {
+        const groupId = `${activeViewMode}_${grp.key}`;
+        const isCollapsed = !!collapsedGroups[groupId];
+        return `
+          <div data-group-key="${escapeAttr(groupId)}" class="panel rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGroupCollapse('${escapeAttr(groupId)}')"
+              class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
+                <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 ${grp.badgeClass}">
+                  ${grp.iconHtml}
+                  <span>${escapeHtml(grp.label)}</span>
+                </span>
+                <span class="text-xs font-semibold text-slate-400">${grp.items.length}</span>
+              </div>
+              <span class="text-xs font-bold text-emerald-400">${formatBRL(grp.totalValue)}</span>
+            </button>
+            ${isCollapsed ? '' : `
+              <div class="p-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                ${grp.items.map(buildCardHtml).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    // --- MODAL DE CADASTRO ---
+    function openCarModal(car = null) {
+      document.getElementById('carForm').reset();
+      uploadedBase64 = '';
+      photoCleared = false;
+      pendingModalIcons = { make: '', brand: '' };
+      closeAllComboDropdowns();
+      const previewWrap = document.getElementById('previewWrapper');
+      previewWrap.classList.add('hidden');
+
+      if (car) {
+        document.getElementById('carModalTitle').textContent = 'Editar Miniatura';
+        document.getElementById('editCarId').value = car.id;
+        document.getElementById('fieldCarName').value = car.carName || '';
+        document.getElementById('fieldMake').value = car.make || '';
+        document.getElementById('fieldModel').value = car.model || '';
+        document.getElementById('fieldStatus').value = STATUS_META[car.status] ? car.status : 'Wishlist';
+        document.getElementById('fieldArrivalMonth').value = car.status === 'Pre-Sale' ? (car.arrivalMonth || '') : '';
+        document.getElementById('fieldPreSaleVendor').value = car.status === 'Pre-Sale' ? (car.preSaleVendor || '') : '';
+        document.getElementById('fieldBrand').value = car.brand || '';
+        document.getElementById('fieldBrandYear').value = car.brandYear || '';
+        document.getElementById('fieldSeries').value = car.series || '';
+        document.getElementById('fieldSerialNumber').value = car.serialNumber || '';
+        document.getElementById('fieldValue').value = car.value || '';
+        if (car.photo) {
+          uploadedBase64 = car.photo;
+          document.getElementById('previewImg').src = car.photo;
+          previewWrap.classList.remove('hidden');
+        }
+      } else {
+        document.getElementById('carModalTitle').textContent = 'Nova Miniatura';
+        document.getElementById('editCarId').value = '';
+        if (activeStatusTab !== 'Resume' && STATUS_META[activeStatusTab]) {
+          document.getElementById('fieldStatus').value = activeStatusTab;
+        }
+      }
+      updateModalEntityIconUI('make');
+      updateModalEntityIconUI('brand');
+      handleStatusChange();
+      document.getElementById('carModal').classList.remove('hidden');
+    }
+
+    function closeCarModal() {
+      closeAllComboDropdowns();
+      document.getElementById('carModal').classList.add('hidden');
+    }
+
+    function handleStatusChange() {
+      const status = document.getElementById('fieldStatus').value;
+      const preSaleWrapper = document.getElementById('preSaleFieldsWrapper');
+      if (status === 'Pre-Sale') {
+        preSaleWrapper.classList.remove('hidden');
+      } else {
+        preSaleWrapper.classList.add('hidden');
+        document.getElementById('fieldArrivalMonth').value = '';
+        document.getElementById('fieldPreSaleVendor').value = '';
+        const ddVendor = document.getElementById('dropdown_vendor');
+        if (ddVendor) ddVendor.classList.add('hidden');
+      }
+    }
+
+    function compressAndSetImage(imageBlobOrFile) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 850;
+          const ratio = Math.min(1, maxWidth / img.width);
+          canvas.width = img.width * ratio;
+          canvas.height = img.height * ratio;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          uploadedBase64 = canvas.toDataURL('image/jpeg', 0.80);
+          photoCleared = false;
+          document.getElementById('previewImg').src = uploadedBase64;
+          document.getElementById('previewWrapper').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(imageBlobOrFile);
+    }
+
+    function processPhotoFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressAndSetImage(file);
+    }
+
+    function previewUrlPhoto(url) {
+      const clean = (url || '').trim();
+      if (clean) {
+        photoCleared = false;
+        document.getElementById('previewImg').src = clean;
+        document.getElementById('previewWrapper').classList.remove('hidden');
+      } else if (!uploadedBase64) {
+        document.getElementById('previewWrapper').classList.add('hidden');
+      }
+    }
+
+    function clearPhotoPreview() {
+      uploadedBase64 = '';
+      photoCleared = true;
+      document.getElementById('fieldPhotoFile').value = '';
+      document.getElementById('fieldPhotoUrl').value = '';
+      document.getElementById('previewImg').src = '';
+      document.getElementById('previewWrapper').classList.add('hidden');
+    }
+
+    let activeIconPasteTarget = null;
+
+    function setIconPasteTarget(target, labelEl = null) {
+      activeIconPasteTarget = target;
+      if (labelEl) {
+        const orig = labelEl.textContent;
+        labelEl.textContent = '📋 Ctrl+V pronto!';
+        setTimeout(() => {
+          if (labelEl.isConnected) labelEl.textContent = orig;
+        }, 2200);
+      }
+    }
+
+    async function applyPastedIconBlob(blob) {
+      if (!activeIconPasteTarget) return false;
+      const pngData = await resizePngIcon(blob);
+      const { source, category, name } = activeIconPasteTarget;
+
+      if (source === 'carModal') {
+        pendingModalIcons[category] = pngData;
+        const currentName = document.getElementById(COMBO_FIELD_IDS[category])?.value.trim();
+        if (currentName) {
+          await setEntityIcon(category, currentName, pngData);
+        }
+        updateModalEntityIconUI(category);
+        return true;
+      }
+
+      if (source === 'listsModal' && name) {
+        await setEntityIcon(category, name, pngData);
+        renderListsManager();
+        return true;
+      }
+      return false;
+    }
+
+    document.addEventListener('paste', async (e) => {
+      if (!currentUser) return;
+      const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+      if (!items) return;
+
+      let imageBlob = null;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          imageBlob = item.getAsFile();
+          if (imageBlob) break;
+        }
+      }
+      if (!imageBlob) return;
+
+      const listsModal = document.getElementById('listsModal');
+      if (listsModal && !listsModal.classList.contains('hidden')) {
+        if (activeIconPasteTarget && activeIconPasteTarget.source === 'listsModal') {
+          e.preventDefault();
+          await applyPastedIconBlob(imageBlob);
+          return;
+        }
+        const firstMake = customLists.make?.[0];
+        if (firstMake) {
+          e.preventDefault();
+          await setEntityIcon('make', firstMake, await resizePngIcon(imageBlob));
+          renderListsManager();
+          return;
+        }
+      }
+
+      const bannerModal = document.getElementById('bannerCropModal');
+      const detailModal = document.getElementById('detailModal');
+      const carModal = document.getElementById('carModal');
+
+      if (bannerModal && !bannerModal.classList.contains('hidden')) {
+        e.preventDefault();
+        await loadNewBannerImage(imageBlob);
+        return;
+      }
+
+      const allModalsClosed =
+        (!listsModal || listsModal.classList.contains('hidden')) &&
+        (!carModal || carModal.classList.contains('hidden')) &&
+        (!detailModal || detailModal.classList.contains('hidden'));
+
+      if (bannerPasteArmed || allModalsClosed) {
+        bannerPasteArmed = false;
+        e.preventDefault();
+        await loadNewBannerImage(imageBlob);
+        return;
+      }
+
+      if (carModal && !carModal.classList.contains('hidden')) {
+        if (activeIconPasteTarget && activeIconPasteTarget.source === 'carModal') {
+          e.preventDefault();
+          await applyPastedIconBlob(imageBlob);
+          return;
+        }
+        const activeEl = document.activeElement;
+        if (activeEl && activeEl.id === 'fieldMake') {
+          e.preventDefault();
+          activeIconPasteTarget = { source: 'carModal', category: 'make' };
+          await applyPastedIconBlob(imageBlob);
+          return;
+        }
+        if (activeEl && activeEl.id === 'fieldBrand') {
+          e.preventDefault();
+          activeIconPasteTarget = { source: 'carModal', category: 'brand' };
+          await applyPastedIconBlob(imageBlob);
+          return;
+        }
+
+        e.preventDefault();
+        compressAndSetImage(imageBlob);
+        const zone = document.getElementById('pastePhotoZone');
+        if (zone) {
+          zone.innerHTML = '✅ <strong class="text-emerald-400">Imagem colada com sucesso!</strong> (Cole outra para substituir)';
+          setTimeout(() => {
+            zone.innerHTML = '📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada';
+          }, 2500);
+        }
+      }
+    });
+
+    document.getElementById('carForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editCarId').value || 'mini_' + Date.now();
+      const existing = collection.find(c => c.id === id);
+      const urlVal = document.getElementById('fieldPhotoUrl').value.trim();
+
+      const carNameVal = document.getElementById('fieldCarName').value.trim();
+      const makeVal = document.getElementById('fieldMake').value.trim();
+      const modelVal = document.getElementById('fieldModel').value.trim();
+      const brandVal = document.getElementById('fieldBrand').value.trim();
+      const seriesVal = document.getElementById('fieldSeries').value.trim();
+      const serialNumberVal = document.getElementById('fieldSerialNumber').value.trim();
+      const statusVal = document.getElementById('fieldStatus').value;
+
+      const isPreSale = statusVal === 'Pre-Sale';
+      const arrivalVal = isPreSale ? document.getElementById('fieldArrivalMonth').value : '';
+      const vendorVal = isPreSale ? document.getElementById('fieldPreSaleVendor').value.trim() : '';
+
+      await registerOption('make', makeVal, false);
+      await registerOption('model', modelVal, false);
+      await registerOption('brand', brandVal, false);
+      await registerOption('series', seriesVal, false);
+      if (vendorVal) await registerOption('vendor', vendorVal, false);
+      await saveCustomLists();
+
+      if (makeVal && pendingModalIcons.make) {
+        await setEntityIcon('make', makeVal, pendingModalIcons.make);
+      }
+      if (brandVal && pendingModalIcons.brand) {
+        await setEntityIcon('brand', brandVal, pendingModalIcons.brand);
+      }
+
+      let finalPhoto = '';
+      if (!photoCleared) {
+        finalPhoto = urlVal || uploadedBase64 || (existing ? existing.photo : '');
+      }
+
+      const record = {
+        id,
+        carName: carNameVal,
+        make: makeVal,
+        model: modelVal,
+        status: statusVal,
+        arrivalMonth: arrivalVal,
+        preSaleVendor: vendorVal,
+        brand: brandVal,
+        brandYear: document.getElementById('fieldBrandYear').value.trim(),
+        series: seriesVal,
+        serialNumber: serialNumberVal,
+        value: document.getElementById('fieldValue').value,
+        photo: finalPhoto,
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+
+      await saveCarRecord(record);
+      closeCarModal();
+    });
+
+    function editCar(id) {
+      const found = collection.find(c => c.id === id);
+      if (found) openCarModal(found);
+    }
+
+    async function deleteCar(id) {
+      if (!confirm('Deseja remover esta miniatura da coleção?')) return;
+      await deleteCarRecord(id);
+    }
+
+    // --- GERENCIADOR DE LISTAS E ÍCONES (.PNG) ---
+    function openListsModal() {
+      renderListsManager();
+      document.getElementById('listsModal').classList.remove('hidden');
+    }
+
+    function closeListsModal() {
+      document.getElementById('listsModal').classList.add('hidden');
+      renderTabsBars();
+      renderAdvancedFiltersUI();
+      renderContent();
+    }
+
+    function renderListsManager() {
+      const categories = [
+        { key: 'make', title: 'Montadoras', hasIcon: true },
+        { key: 'brand', title: 'Marcas da Miniatura', hasIcon: true },
+        { key: 'model', title: 'Modelos', hasIcon: false },
+        { key: 'series', title: 'Séries', hasIcon: false },
+        { key: 'vendor', title: 'Pré-venda com (Vendedores / Lojas)', hasIcon: false }
+      ];
+
+      const container = document.getElementById('listsManagerContainer');
+      container.innerHTML = categories.map(cat => {
+        const items = customLists[cat.key] || [];
+        return `
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5">
+            <h3 class="text-xs font-bold uppercase text-amber-400 mb-2">${cat.title} (${items.length})</h3>
+            <div class="flex gap-1.5 mb-2.5">
+              <input type="text" id="newOpt_${cat.key}" placeholder="Novo item..."
+                class="flex-1 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white" />
+              <button type="button" onclick="addCustomOption('${cat.key}')"
+                class="px-2.5 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer">+</button>
+            </div>
+            <div class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+              ${items.length === 0
+                ? '<p class="text-[11px] text-slate-500">Nenhuma opção salva ainda.</p>'
+                : items.map((val, idx) => {
+                  const iconSrc = cat.hasIcon ? getEntityIcon(cat.key, val) : '';
+                  const isPasteArmed = activeIconPasteTarget &&
+                    activeIconPasteTarget.source === 'listsModal' &&
+                    activeIconPasteTarget.category === cat.key &&
+                    activeIconPasteTarget.name === val;
+                  const iconControls = cat.hasIcon ? `
+                    <button type="button" onclick="setIconPasteTarget({ source: 'listsModal', category: '${cat.key}', name: '${escapeAttr(val)}' }, this)"
+                      class="px-1.5 py-0.5 rounded text-[10px] cursor-pointer shrink-0 transition ${
+                        isPasteArmed
+                          ? 'bg-amber-500 text-slate-950 font-bold'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                      }" title="Selecionar este item e apertar Ctrl+V para colar .png">
+                      ${isPasteArmed ? 'Ctrl+V ativo' : 'Colar .png'}
+                    </button>
+                    <label class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer shrink-0" title="Anexar ícone .png">
+                      ${iconSrc ? 'Trocar' : '+ Arq.'}
+                      <input type="file" accept="image/png,image/*" onchange="uploadIconInManager('${cat.key}', '${escapeAttr(val)}', event)" class="hidden" />
+                    </label>
+                    ${iconSrc ? `<button type="button" onclick="deleteIconInManager('${cat.key}', '${escapeAttr(val)}')" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer shrink-0" title="Remover ícone">✕</button>` : ''}
+                  ` : '';
+
+                  return `
+                    <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-2.5 py-1.5 rounded text-xs">
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${iconSrc ? `<img src="${iconSrc}" alt="" class="w-4 h-4 object-contain shrink-0" />` : ''}
+                        <span class="truncate">${escapeHtml(val)}</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${iconControls}
+                        <button type="button" onclick="removeCustomOption('${cat.key}', ${idx})"
+                          class="text-rose-400 hover:text-rose-300 ml-1 font-bold cursor-pointer" title="Excluir da lista">×</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function uploadIconInManager(category, name, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const pngData = await resizePngIcon(file);
+      await setEntityIcon(category, name, pngData);
+      renderListsManager();
+    }
+
+    async function deleteIconInManager(category, name) {
+      await setEntityIcon(category, name, '');
+      renderListsManager();
+    }
+
+    async function addCustomOption(key) {
+      const input = document.getElementById(`newOpt_${key}`);
+      if (!input || !input.value.trim()) return;
+      await registerOption(key, input.value.trim(), true);
+      input.value = '';
+      renderListsManager();
+    }
+
+    async function removeCustomOption(key, index) {
+      const removedName = customLists[key][index];
+      customLists[key].splice(index, 1);
+      await saveCustomLists();
+      if (removedName && (key === 'make' || key === 'brand')) {
+        await setEntityIcon(key, removedName, '');
+      }
+      renderListsManager();
+    }
+
+    // --- BACKUP, RESTAURAÇÃO E CSV DO NOTION ---
+    function downloadBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        bannerConfig,
+        customLists,
+        entityIcons,
+        collection
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `backup-garagem-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+    }
+
+    function restoreBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          setSyncStatus('saving');
+          const data = JSON.parse(ev.target.result);
+          const items = Array.isArray(data) ? data : (data.collection || []);
+
+          if (data.customLists) {
+            for (const k of ['make', 'model', 'brand', 'series', 'vendor']) {
+              for (const v of (data.customLists[k] || [])) {
+                await registerOption(k, v, false);
+              }
+            }
+            await saveCustomLists();
+          }
+
+          if (data.bannerConfig && data.bannerConfig.sourceImage) {
+            bannerConfig = data.bannerConfig;
+            const bRef = getUserRef('bannerConfig');
+            if (bRef) await bRef.set(bannerConfig);
+          }
+
+          if (data.entityIcons) {
+            ['make', 'brand'].forEach(cat => {
+              if (data.entityIcons[cat]) {
+                Object.entries(data.entityIcons[cat]).forEach(([k, v]) => {
+                  entityIcons[cat][normalizeKey(k)] = v;
+                });
+              }
+            });
+            await saveEntityIcons();
+          }
+
+          const updates = {};
+          for (const item of items) {
+            if (!item.id) item.id = 'mini_' + Math.random().toString(36).slice(2);
+            updates[item.id] = item;
+          }
+          const mRef = getUserRef('miniaturas');
+          if (mRef && Object.keys(updates).length > 0) {
+            await mRef.update(updates);
+          }
+
+          setSyncStatus('synced');
+          alert(`${items.length} miniaturas sincronizadas com a nuvem!`);
+        } catch (err) {
+          console.error(err);
+          setSyncStatus('error');
+          alert('Arquivo de backup inválido ou erro ao enviar para a nuvem.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function handleCsvImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return alert('CSV vazio.');
+        setSyncStatus('saving');
+
+        const delimiter = lines[0].includes(';') ? ';' : ',';
+        const headers = lines[0].split(delimiter).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+
+        const colIdx = (terms) => headers.findIndex(h => terms.some(t => h.includes(t)));
+        const colExactOrIncludes = (exactTerms, fallbackTerms) => {
+          const exact = headers.findIndex(h => exactTerms.includes(h));
+          if (exact >= 0) return exact;
+          return headers.findIndex(h => fallbackTerms.some(t => h.includes(t)));
+        };
+
+        const iCarName = colIdx(['nome da miniatura', 'miniatura', 'car name']);
+        const iMake = colIdx(['make', 'montadora']);
+        const iModel = colIdx(['model', 'modelo', 'name', 'nome']);
+        const iStatus = colIdx(['status', 'estado']);
+        const iBrand = colIdx(['brand', 'marca']);
+        const iYear = colIdx(['brand year', 'year', 'ano']);
+        const iSerialNumber = colIdx(['nº série', 'no série', 'numero de serie', 'número de série', 'serial']);
+        const iSeries = colExactOrIncludes(['série', 'serie', 'series'], ['série', 'serie', 'series']);
+        const iVendor = colIdx(['pré-venda com', 'pre-venda com', 'vendedor', 'loja', 'vendor']);
+        const iValue = colIdx(['value', 'valor', 'preço', 'preco']);
+
+        let imported = 0;
+        const updates = {};
+
+        for (let r = 1; r < lines.length; r++) {
+          const cols = lines[r].split(delimiter).map(c => c.replace(/^"|"$/g, '').trim());
+          const carName = iCarName >= 0 ? cols[iCarName] : '';
+          const model = iModel >= 0 ? cols[iModel] : cols[0];
+          const make = iMake >= 0 ? cols[iMake] : '';
+          if (!model && !make && !carName) continue;
+
+          const rawStatus = iStatus >= 0 ? (cols[iStatus] || '').toLowerCase() : '';
+          let mappedStatus = 'Wishlist';
+          if (rawStatus.includes('wish') || rawStatus.includes('desejo')) mappedStatus = 'Wishlist';
+          else if (rawStatus.includes('trade') || rawStatus.includes('sell') || rawStatus.includes('troca')) mappedStatus = 'Trade/Sell';
+          else if (rawStatus.includes('pre') || rawStatus.includes('pré')) mappedStatus = 'Pre-Sale';
+          else if (rawStatus.includes('black') || rawStatus.includes('caixa')) mappedStatus = 'Black Box';
+          else if (rawStatus.includes('expos')) mappedStatus = 'Exposed';
+
+          const brand = iBrand >= 0 ? cols[iBrand] : '';
+          const series = iSeries >= 0 ? cols[iSeries] : '';
+          const serialNumber = iSerialNumber >= 0 ? cols[iSerialNumber] : '';
+          const preSaleVendor = (mappedStatus === 'Pre-Sale' && iVendor >= 0) ? cols[iVendor] : '';
+
+          await registerOption('make', make, false);
+          await registerOption('model', model, false);
+          await registerOption('brand', brand, false);
+          await registerOption('series', series, false);
+          if (preSaleVendor) await registerOption('vendor', preSaleVendor, false);
+
+          const recId = 'csv_' + Date.now() + '_' + r;
+          updates[recId] = {
+            id: recId,
+            carName,
+            make,
+            model,
+            status: mappedStatus,
+            arrivalMonth: '',
+            preSaleVendor,
+            brand,
+            brandYear: iYear >= 0 ? cols[iYear] : '',
+            series,
+            serialNumber,
+            value: iValue >= 0 ? (cols[iValue] || '').replace(/[^\d.,]/g, '').replace(',', '.') : '',
+            photo: '',
+            createdAt: Date.now() + r
+          };
+          imported++;
+        }
+
+        await saveCustomLists();
+        const mRef = getUserRef('miniaturas');
+        if (mRef && imported > 0) {
+          await mRef.update(updates);
+        }
+        setSyncStatus('synced');
+        alert(`${imported} miniaturas importadas e sincronizadas na nuvem!`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '"');
+    }
+
+    function openDetailModal(id) {
+      const item = collection.find(c => c.id === id);
+      if (!item) return;
+
+      const st = STATUS_META[item.status] || { label: item.status || 'Lista de Desejos', badge: 'bg-slate-700/60 text-slate-300 border-slate-600' };
+      const makeIcon = renderEntityIconTag('make', item.make, 'w-5 h-5');
+      const brandIcon = renderEntityIconTag('brand', item.brand, 'w-5 h-5');
+
+      document.getElementById('detailMakeHeader').innerHTML = `${makeIcon}<span>${escapeHtml(item.make || 'Montadora não informada')}</span>`;
+      document.getElementById('detailModel').textContent = item.model || 'Modelo não informado';
+
+      const carNameBlock = document.getElementById('detailCarNameBlock');
+      const carNameEl = document.getElementById('detailCarName');
+      if (item.carName) {
+        carNameEl.textContent = item.carName;
+        carNameBlock.classList.remove('hidden');
+      } else {
+        carNameBlock.classList.add('hidden');
+      }
+
+      const photoWrap = document.getElementById('detailPhotoWrap');
+      const photoEl = document.getElementById('detailPhoto');
+      if (item.photo) {
+        photoEl.src = item.photo;
+        photoEl.alt = item.model || '';
+        photoWrap.classList.remove('hidden');
+      } else {
+        photoWrap.classList.add('hidden');
+      }
+
+      document.getElementById('detailInfoMake').innerHTML = `${makeIcon}<span>${escapeHtml(item.make || '—')}</span>`;
+      document.getElementById('detailInfoModel').textContent = item.model || '—';
+
+      const statusEl = document.getElementById('detailInfoStatus');
+      statusEl.textContent = st.label;
+      statusEl.className = `inline-block mt-1 px-2.5 py-0.5 rounded border text-xs font-medium ${st.badge}`;
+
+      document.getElementById('detailInfoBrand').innerHTML = `${brandIcon}<span>${escapeHtml(item.brand || '—')}</span>`;
+      document.getElementById('detailInfoYear').textContent = item.brandYear || '—';
+      document.getElementById('detailInfoSeries').textContent = item.series || '—';
+      document.getElementById('detailInfoSerialNumber').textContent = item.serialNumber || '—';
+      document.getElementById('detailInfoValue').textContent = item.value ? formatBRL(item.value) : 'R$ 0,00';
+
+      const arrivalBlock = document.getElementById('detailPreSaleArrivalBlock');
+      const vendorBlock = document.getElementById('detailPreSaleVendorBlock');
+      if (item.status === 'Pre-Sale') {
+        arrivalBlock.classList.remove('hidden');
+        vendorBlock.classList.remove('hidden');
+        document.getElementById('detailInfoArrival').textContent = item.arrivalMonth
+          ? formatMonthLabel(item.arrivalMonth)
+          : 'Não definida';
+        document.getElementById('detailInfoPreSaleVendor').textContent = item.preSaleVendor || 'Não informado';
+      } else {
+        arrivalBlock.classList.add('hidden');
+        vendorBlock.classList.add('hidden');
+      }
+
+      document.getElementById('detailInfoCreated').textContent = item.createdAt
+        ? `Cadastrado em: ${new Date(item.createdAt).toLocaleDateString('pt-BR')}`
+        : '';
+
+      document.getElementById('detailEditBtn').onclick = () => {
+        closeDetailModal();
+        editCar(item.id);
+      };
+      document.getElementById('detailDeleteBtn').onclick = async () => {
+        closeDetailModal();
+        await deleteCar(item.id);
+      };
+
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
