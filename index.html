@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Minha Garagem Diecast</title>
   <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#090d16" />
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Firebase SDK (Compat v10 para uso direto em arquivo único) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -16,6 +16,7 @@
       background-color: #090d16;
       color: #e2e8f0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     .panel {
       background: rgba(15, 23, 42, 0.88);
@@ -24,6 +25,14 @@
     }
     input[type="month"]::-webkit-calendar-picker-indicator {
       filter: invert(1);
+    }
+    /* Barra de rolagem oculta para abas horizontais no mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
 </head>
@@ -37,7 +46,7 @@
 
   <!-- TELA DE LOGIN PRIVADA -->
   <div id="loginScreen" class="hidden fixed inset-0 z-50 bg-[#090d16] flex items-center justify-center p-4">
-    <div class="panel w-full max-w-md rounded-2xl p-7 shadow-2xl border border-slate-800">
+    <div class="panel w-full max-w-md rounded-2xl p-6 sm:p-7 shadow-2xl border border-slate-800">
       <div class="text-center mb-6">
         <span class="text-4xl">🏁</span>
         <h1 class="font-bold text-2xl text-white mt-2">Minha Garagem Diecast</h1>
@@ -68,22 +77,23 @@
   </div>
   
   <!-- APLICAÇÃO PRINCIPAL -->
-  <div id="mainWorkspace" class="hidden flex-1 flex flex-col">
-    <!-- CABEÇALHO -->
+  <div id="mainWorkspace" class="hidden flex-1 flex flex-col pb-6">
+    <!-- CABEÇALHO RESPONSIVO (COMPACTO NO ANDROID, COMPLETO NO PC) -->
     <header class="panel sticky top-0 z-30 border-b border-slate-800">
-      <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <span class="text-2xl">🏁</span>
-          <div>
-            <h1 class="font-bold text-lg text-white leading-tight">Minha Garagem</h1>
-            <div class="flex items-center gap-2">
-              <span id="collectorBadge" class="text-xs text-amber-400">Coleção Privada</span>
-              <span id="syncStatusBadge" class="text-[11px] text-emerald-400">• ☁️ Sincronizado</span>
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl sm:text-2xl shrink-0">🏁</span>
+          <div class="min-w-0">
+            <h1 class="font-bold text-base sm:text-lg text-white leading-tight truncate">Minha Garagem</h1>
+            <div class="flex items-center gap-1.5">
+              <span id="collectorBadge" class="hidden sm:inline text-xs text-amber-400">Coleção Privada</span>
+              <span id="syncStatusBadge" class="text-[11px] text-emerald-400 truncate">☁️ Sincronizado</span>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <!-- Ações Desktop (ocultas no mobile para não quebrar linha) -->
+        <div class="hidden lg:flex items-center gap-2">
           <button onclick="openCarModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
             + Nova Miniatura
           </button>
@@ -105,27 +115,63 @@
             🚪 Sair
           </button>
         </div>
+
+        <!-- Ações Mobile / Tablet (uma única linha limpa) -->
+        <div class="flex lg:hidden items-center gap-1.5 shrink-0 relative">
+          <button onclick="openCarModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 active:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
+            + Nova
+          </button>
+          <button type="button" onclick="toggleMobileHeaderMenu(event)" id="mobileMenuBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-bold cursor-pointer" aria-label="Mais opções">
+            ⋯
+          </button>
+
+          <!-- Dropdown Mobile -->
+          <div id="mobileHeaderDropdown" class="hidden absolute right-0 top-full mt-2 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl py-1.5 z-50 text-xs">
+            <button type="button" onclick="closeMobileHeaderMenu(); openListsModal()"
+              class="w-full text-left px-3.5 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+              <span>⚙️</span><span>Listas e Ícones (.png)</span>
+            </button>
+            <label class="w-full text-left px-3.5 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+              <span>📥</span><span>Importar CSV</span>
+              <input type="file" accept=".csv" onchange="closeMobileHeaderMenu(); handleCsvImport(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="closeMobileHeaderMenu(); downloadBackup()"
+              class="w-full text-left px-3.5 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+              <span>💾</span><span>Baixar Backup (.json)</span>
+            </button>
+            <label class="w-full text-left px-3.5 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+              <span>📂</span><span>Restaurar Backup</span>
+              <input type="file" accept=".json" onchange="closeMobileHeaderMenu(); restoreBackup(event)" class="hidden" />
+            </label>
+            <div class="my-1 border-t border-slate-800"></div>
+            <button type="button" onclick="closeMobileHeaderMenu(); logoutGarage()"
+              class="w-full text-left px-3.5 py-2.5 text-rose-300 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer">
+              <span>🚪</span><span>Sair da Garagem</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- BANNER PERSONALIZÁVEL DA GARAGEM (COM RECORTE / ZOOM / POSICIONAMENTO) -->
-    <section id="garageBannerSection" class="max-w-7xl mx-auto w-full px-4 pt-6">
-      <div class="panel rounded-2xl overflow-hidden relative group border border-slate-800/90 shadow-lg">
+    <!-- BANNER PERSONALIZÁVEL DA GARAGEM -->
+    <section id="garageBannerSection" class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-6">
+      <div class="panel rounded-xl sm:rounded-2xl overflow-hidden relative group border border-slate-800/90 shadow-lg">
         <!-- Estado sem imagem -->
-        <div id="bannerEmptyState" class="py-6 px-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-950/95">
-          <div class="flex items-center gap-3 text-center sm:text-left">
-            <span class="text-2xl">🖼️</span>
+        <div id="bannerEmptyState" class="py-4 px-3.5 sm:py-6 sm:px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-950/95">
+          <div class="flex items-center gap-2.5 text-left w-full sm:w-auto">
+            <span class="text-xl sm:text-2xl shrink-0">🖼️</span>
             <div>
-              <p class="text-sm font-semibold text-white">Banner da Garagem</p>
-              <p class="text-xs text-slate-400">Envie ou cole (<strong class="text-slate-200">Ctrl+V</strong>) uma imagem e ajuste o enquadramento e corte como quiser.</p>
+              <p class="text-xs sm:text-sm font-semibold text-white">Banner da Garagem</p>
+              <p class="text-[11px] sm:text-xs text-slate-400">Escolha uma capa e ajuste o corte.</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
             <button type="button" onclick="armBannerPaste(this)"
-              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+              class="hidden sm:inline-flex px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
               📋 Colar Imagem
             </button>
-            <label class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+            <label class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
               🖼️ Escolher Imagem
               <input type="file" id="bannerFileInput" accept="image/*" onchange="handleBannerFileUpload(event)" class="hidden" />
             </label>
@@ -134,25 +180,23 @@
 
         <!-- Estado com imagem ativa -->
         <div id="bannerActiveState" class="hidden relative">
-          <div id="bannerViewport" class="relative w-full h-40 sm:h-52 overflow-hidden bg-slate-950 select-none">
+          <div id="bannerViewport" class="relative w-full h-32 sm:h-52 overflow-hidden bg-slate-950 select-none">
             <img id="bannerRenderedImg" alt="Banner da Garagem" class="w-full h-full object-cover pointer-events-none transition-none" />
-            <!-- Degradês sutis para integrar ao tema escuro -->
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#090d16]/85 to-transparent"></div>
-            <div class="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#090d16]/45 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#090d16]/85 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#090d16]/45 to-transparent"></div>
           </div>
 
-          <!-- Botões flutuantes no canto superior direito -->
-          <div class="absolute top-3 right-3 flex flex-wrap items-center gap-1.5 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <button type="button" onclick="openBannerCropModal()"
-              class="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-semibold shadow backdrop-blur-sm cursor-pointer">
-              ✂️ Ajustar / Cortar
+              class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 text-[11px] sm:text-xs font-semibold shadow backdrop-blur-sm cursor-pointer">
+              ✂️ Ajustar
             </button>
-            <label class="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium shadow backdrop-blur-sm cursor-pointer">
+            <label class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] sm:text-xs font-medium shadow backdrop-blur-sm cursor-pointer">
               🔄 Trocar
               <input type="file" accept="image/*" onchange="handleBannerFileUpload(event)" class="hidden" />
             </label>
             <button type="button" onclick="removeGarageBanner()"
-              class="px-2.5 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-xs font-medium shadow backdrop-blur-sm cursor-pointer" title="Remover banner">
+              class="px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-[11px] sm:text-xs font-medium shadow backdrop-blur-sm cursor-pointer" title="Remover banner">
               ✕
             </button>
           </div>
@@ -160,175 +204,179 @@
       </div>
     </section>
 
-    <!-- RESUMO FINANCEIRO E ESTATÍSTICAS (3 CARDS) -->
-    <section class="max-w-7xl mx-auto w-full px-4 pt-5">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="panel rounded-xl p-4">
-          <p class="text-xs text-slate-400 uppercase font-medium">Na Garagem (Concluídos)</p>
-          <p id="kpiOwned" class="text-2xl font-bold text-white mt-1">0</p>
-          <p id="kpiStatusSub" class="text-[11px] text-slate-400 mt-1">0 Caixa Preta • 0 Expostos</p>
+    <!-- RESUMO FINANCEIRO E ESTATÍSTICAS (COMPACTO NO MOBILE) -->
+    <section class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-5">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="panel rounded-xl p-3 sm:p-4">
+          <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Na Garagem</p>
+          <p id="kpiOwned" class="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">0</p>
+          <p id="kpiStatusSub" class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">0 Caixa Preta • 0 Expostos</p>
         </div>
-        <div class="panel rounded-xl p-4">
-          <p class="text-xs text-slate-400 uppercase font-medium">Gastos Totais (Na Garagem)</p>
-          <p id="kpiTotalSpent" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
-          <p class="text-[11px] text-slate-400 mt-1">Soma automática dos itens adquiridos</p>
+        <div class="panel rounded-xl p-3 sm:p-4">
+          <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Pré-vendas</p>
+          <p id="kpiPreSaleCount" class="text-xl sm:text-2xl font-bold text-amber-400 mt-0.5 sm:mt-1">0</p>
+          <p id="kpiPreSaleValue" class="text-[10px] sm:text-[11px] text-amber-300/80 mt-0.5 truncate">R$ 0,00</p>
         </div>
-        <div class="panel rounded-xl p-4">
-          <p class="text-xs text-slate-400 uppercase font-medium">Pré-vendas Ativas</p>
-          <p id="kpiPreSaleCount" class="text-2xl font-bold text-amber-400 mt-1">0</p>
-          <p id="kpiPreSaleValue" class="text-[11px] text-amber-300/80 mt-1">R$ 0,00 comprometidos</p>
+        <div class="col-span-2 sm:col-span-1 panel rounded-xl p-3 sm:p-4 flex sm:block items-center justify-between">
+          <div>
+            <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Gastos Totais (Na Garagem)</p>
+            <p id="kpiTotalSpent" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-0.5 sm:mt-1">R$ 0,00</p>
+          </div>
+          <p class="text-[10px] sm:text-[11px] text-slate-400 sm:mt-1 text-right sm:text-left">Itens adquiridos</p>
         </div>
       </div>
     </section>
 
-    <!-- ABAS PRINCIPAIS DE STATUS + SUB-ABAS DE VISUALIZAÇÃO (IGUAL NOTION) -->
-    <section class="max-w-7xl mx-auto w-full px-4 pt-6">
-      <div class="panel rounded-xl p-3.5 space-y-3">
+    <!-- ABAS PRINCIPAIS DE STATUS + SUB-ABAS DE VISUALIZAÇÃO (ROLAGEM HORIZONTAL LIMPA NO MOBILE) -->
+    <section class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-6">
+      <div class="panel rounded-xl p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3">
         <!-- Nível 1: Abas de Status -->
-        <div id="statusTabsBar" class="flex flex-wrap items-center gap-1.5 border-b border-slate-800/90 pb-3"></div>
+        <div id="statusTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-800/90 pb-2.5 sm:pb-3"></div>
 
-        <!-- Nível 2: Sub-abas de Visualização (Por Montadora / Por Marca / Todos) -->
+        <!-- Nível 2: Sub-abas de Visualização -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="viewModeTabsBar" class="flex flex-wrap items-center gap-1.5"></div>
-          <div class="flex items-center gap-2 text-xs text-slate-400">
-            <button type="button" onclick="toggleAllGroups(true)" id="expandAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Expandir tudo</button>
+          <div id="viewModeTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"></div>
+          <div class="flex items-center gap-2 text-xs text-slate-400 ml-auto">
+            <button type="button" onclick="toggleAllGroups(true)" id="expandAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Expandir</button>
             <span id="groupDivider" class="hidden">•</span>
-            <button type="button" onclick="toggleAllGroups(false)" id="collapseAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Recolher tudo</button>
+            <button type="button" onclick="toggleAllGroups(false)" id="collapseAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Recolher</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- CRONOGRAMA MENSAL DE PRÉ-VENDAS (VISÍVEL SOMENTE NA ABA PRÉ-VENDA) -->
-    <section id="preSaleTimelineSection" class="max-w-7xl mx-auto w-full px-4 pt-4 hidden">
-      <div class="panel rounded-xl p-4 border-amber-500/20">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">📅 Previsão de Chegada — Pré-vendas por Mês</h2>
+    <!-- CRONOGRAMA MENSAL DE PRÉ-VENDAS -->
+    <section id="preSaleTimelineSection" class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-4 hidden">
+      <div class="panel rounded-xl p-3 sm:p-4 border-amber-500/20">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-400">📅 Previsão de Chegada</h2>
           <button onclick="clearMonthFilter()" id="clearMonthBtn" class="hidden text-xs text-slate-400 hover:text-white underline cursor-pointer">
-            Mostrar todos os meses
+            Todos os meses
           </button>
         </div>
-        <div id="preSaleMonthsGrid" class="flex flex-wrap gap-2.5"></div>
+        <div id="preSaleMonthsGrid" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
       </div>
     </section>
 
     <!-- BARRA DE PESQUISA + BOTÃO FILTRO AVANÇADO -->
-    <section class="max-w-7xl mx-auto w-full px-4 pt-4">
-      <div class="panel rounded-xl p-3.5 space-y-3">
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div class="relative flex-1">
-            <input type="text" id="filterSearch" oninput="renderContent()" placeholder="Buscar nome, montadora, modelo, série, nº série, vendedor..."
-              class="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500" />
+    <section class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-4">
+      <div class="panel rounded-xl p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <input type="text" id="filterSearch" oninput="renderContent()" placeholder="Buscar modelo, montadora, série..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500" />
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="toggleAdvancedFilterPanel()" id="advancedFilterToggleBtn"
-              class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm font-medium text-slate-200 flex items-center gap-2 transition cursor-pointer">
-              <span>🎛️ Filtro Avançado</span>
-              <span id="advancedFilterBadge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[11px] font-bold">0</span>
+              class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs sm:text-sm font-medium text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+              <span>🎛️</span>
+              <span class="hidden sm:inline">Filtro Avançado</span>
+              <span class="sm:hidden">Filtros</span>
+              <span id="advancedFilterBadge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold">0</span>
               <span id="advancedFilterArrow" class="text-[10px] text-slate-400">▼</span>
             </button>
 
             <button type="button" onclick="clearAllAdvancedFilters()" id="clearAdvancedFiltersBtn"
-              class="hidden px-3 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/60 text-xs font-medium text-rose-200 transition cursor-pointer">
-              Limpar filtros
+              class="hidden px-2.5 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/60 text-xs font-medium text-rose-200 transition cursor-pointer">
+              Limpar
             </button>
           </div>
         </div>
 
-        <!-- RESUMO DE TAGS ATIVAS DO FILTRO AVANÇADO -->
-        <div id="activeAdvancedTagsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80"></div>
+        <!-- RESUMO DE TAGS ATIVAS -->
+        <div id="activeAdvancedTagsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80"></div>
 
-        <!-- PAINEL EXPANSÍVEL DO FILTRO AVANÇADO (MULTI-SELEÇÃO) -->
-        <div id="advancedFilterPanel" class="hidden pt-3 border-t border-slate-800/80">
-          <div id="advancedFilterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <!-- PAINEL EXPANSÍVEL DO FILTRO AVANÇADO -->
+        <div id="advancedFilterPanel" class="hidden pt-2.5 border-t border-slate-800/80">
+          <div id="advancedFilterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
         </div>
       </div>
     </section>
 
-    <!-- ÁREA DE EXIBIÇÃO (GRADE OU AGRUPAMENTO EXPANSÍVEL) -->
-    <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1">
-      <div id="emptyBanner" class="hidden text-center py-16 panel rounded-2xl">
+    <!-- ÁREA DE EXIBIÇÃO (2 COLUNAS NO ANDROID, 3-4 NO PC) -->
+    <main class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-4 sm:pt-6 flex-1">
+      <div id="emptyBanner" class="hidden text-center py-14 panel rounded-2xl">
         <p class="text-4xl mb-3">🏎️</p>
-        <h3 class="text-lg font-semibold text-white">Nenhuma miniatura encontrada</h3>
-        <p class="text-sm text-slate-400 mt-1">Cadastre um novo item, restaure seu backup ou altere o filtro.</p>
+        <h3 class="text-base sm:text-lg font-semibold text-white">Nenhuma miniatura encontrada</h3>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">Cadastre um novo item ou altere o filtro.</p>
       </div>
       <div id="garageContent"></div>
     </main>
   </div>
 
   <!-- MODAL DE DETALHES DO ITEM -->
-  <div id="detailModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeDetailModal()">
-    <div class="panel w-full max-w-2xl rounded-2xl p-6 my-8 shadow-2xl">
-      <div class="flex justify-between items-start gap-4 mb-4 pb-3 border-b border-slate-800">
-        <div class="flex-1">
+  <div id="detailModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" onclick="if(event.target===this)closeDetailModal()">
+    <div class="panel w-full max-w-2xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="flex justify-between items-start gap-3 mb-3 pb-3 border-b border-slate-800">
+        <div class="flex-1 min-w-0">
           <div id="detailMakeHeader" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400"></div>
-          <h2 id="detailModel" class="text-2xl font-bold text-white mt-0.5"></h2>
+          <h2 id="detailModel" class="text-xl sm:text-2xl font-bold text-white mt-0.5 break-words"></h2>
         </div>
-        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-2xl leading-none p-1 cursor-pointer">×</button>
       </div>
 
-      <div id="detailPhotoWrap" class="mb-5 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
-        <img id="detailPhoto" alt="" class="w-full max-h-80 object-contain mx-auto" />
+      <div id="detailPhotoWrap" class="mb-4 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+        <img id="detailPhoto" alt="" class="w-full max-h-64 sm:max-h-80 object-contain mx-auto" />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-        <div id="detailCarNameBlock" class="sm:col-span-2 bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Nome da Miniatura</span>
-          <span id="detailCarName" class="font-semibold text-white mt-1 block"></span>
+      <div class="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs sm:text-sm">
+        <div id="detailCarNameBlock" class="col-span-2 bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Nome da Miniatura</span>
+          <span id="detailCarName" class="font-semibold text-white mt-0.5 block"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Montadora</span>
-          <div id="detailInfoMake" class="font-semibold text-white mt-1 flex items-center gap-2"></div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Montadora</span>
+          <div id="detailInfoMake" class="font-semibold text-white mt-0.5 flex items-center gap-1.5"></div>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Modelo</span>
-          <span id="detailInfoModel" class="font-semibold text-white mt-1 block"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Modelo</span>
+          <span id="detailInfoModel" class="font-semibold text-white mt-0.5 block"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Status</span>
-          <span id="detailInfoStatus" class="inline-block mt-1 px-2.5 py-0.5 rounded border text-xs font-medium"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Status</span>
+          <span id="detailInfoStatus" class="inline-block mt-1 px-2 py-0.5 rounded border text-[11px] font-medium"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Marca da Miniatura</span>
-          <div id="detailInfoBrand" class="font-semibold text-white mt-1 flex items-center gap-2"></div>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Marca Mini</span>
+          <div id="detailInfoBrand" class="font-semibold text-white mt-0.5 flex items-center gap-1.5"></div>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Ano da Marca</span>
-          <span id="detailInfoYear" class="font-semibold text-white mt-1 block"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Ano</span>
+          <span id="detailInfoYear" class="font-semibold text-white mt-0.5 block"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Série</span>
-          <span id="detailInfoSeries" class="font-semibold text-white mt-1 block"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Valor</span>
+          <span id="detailInfoValue" class="font-bold text-emerald-400 mt-0.5 block"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Nº Série</span>
-          <span id="detailInfoSerialNumber" class="font-semibold text-white mt-1 block"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Série</span>
+          <span id="detailInfoSeries" class="font-semibold text-white mt-0.5 block"></span>
         </div>
-        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Valor</span>
-          <span id="detailInfoValue" class="font-bold text-emerald-400 mt-1 block"></span>
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Nº Série</span>
+          <span id="detailInfoSerialNumber" class="font-semibold text-white mt-0.5 block"></span>
         </div>
-        <div id="detailPreSaleArrivalBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Previsão de Chegada</span>
-          <span id="detailInfoArrival" class="font-semibold text-amber-300 mt-1 block"></span>
+        <div id="detailPreSaleArrivalBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Previsão Chegada</span>
+          <span id="detailInfoArrival" class="font-semibold text-amber-300 mt-0.5 block"></span>
         </div>
-        <div id="detailPreSaleVendorBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3.5">
-          <span class="block text-[11px] uppercase text-slate-400">Pré-venda com</span>
-          <span id="detailInfoPreSaleVendor" class="font-semibold text-amber-300 mt-1 block"></span>
+        <div id="detailPreSaleVendorBlock" class="hidden bg-slate-950/80 border border-amber-500/30 rounded-xl p-3">
+          <span class="block text-[10px] sm:text-[11px] uppercase text-slate-400">Pré-venda com</span>
+          <span id="detailInfoPreSaleVendor" class="font-semibold text-amber-300 mt-0.5 block"></span>
         </div>
       </div>
 
-      <div class="flex flex-wrap justify-between items-center gap-2 mt-6 pt-4 border-t border-slate-800">
-        <span id="detailInfoCreated" class="text-xs text-slate-500"></span>
-        <div class="flex gap-2">
-          <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium cursor-pointer">
+      <div class="flex flex-wrap justify-between items-center gap-2 mt-5 pt-3 border-t border-slate-800">
+        <span id="detailInfoCreated" class="text-[11px] text-slate-500"></span>
+        <div class="flex gap-2 ml-auto">
+          <button type="button" id="detailEditBtn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium cursor-pointer">
             Editar
           </button>
-          <button type="button" id="detailDeleteBtn" class="px-4 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-sm font-medium cursor-pointer">
+          <button type="button" id="detailDeleteBtn" class="px-3.5 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs sm:text-sm font-medium cursor-pointer">
             Excluir
           </button>
-          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold cursor-pointer">
+          <button type="button" onclick="closeDetailModal()" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer">
             Fechar
           </button>
         </div>
@@ -337,17 +385,16 @@
   </div>
 
   <!-- MODAL DE CADASTRO / EDIÇÃO -->
-  <div id="carModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="panel w-full max-w-xl rounded-2xl p-6 my-8 shadow-2xl">
+  <div id="carModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="panel w-full max-w-xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
       <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
-        <h2 id="carModalTitle" class="text-xl font-bold text-white">Nova Miniatura</h2>
-        <button onclick="closeCarModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+        <h2 id="carModalTitle" class="text-lg sm:text-xl font-bold text-white">Nova Miniatura</h2>
+        <button onclick="closeCarModal()" class="text-slate-400 hover:text-white text-2xl leading-none p-1 cursor-pointer">×</button>
       </div>
 
-      <form id="carForm" class="space-y-4">
+      <form id="carForm" class="space-y-3.5 sm:space-y-4">
         <input type="hidden" id="editCarId" />
 
-        <!-- NOME DA MINIATURA -->
         <div>
           <label class="block text-xs font-medium text-slate-300 mb-1">Nome da Miniatura</label>
           <input type="text" id="fieldCarName" autocomplete="off"
@@ -355,18 +402,17 @@
             class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
         </div>
 
-        <!-- MONTADORA & MODELO (COM ÍCONE .PNG + LISTA PERSONALIZÁVEL) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="relative">
             <div class="flex items-center justify-between mb-1">
               <label class="text-xs font-medium text-slate-300">Montadora *</label>
               <div class="flex items-center gap-2">
                 <button type="button" onclick="setIconPasteTarget({ source: 'carModal', category: 'make' }, this)"
-                  class="text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer" title="Armar Ctrl+V para colar ícone .png da montadora">
+                  class="hidden sm:inline text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer">
                   📋 Colar .png
                 </button>
-                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1" title="Anexar logo .png para esta montadora">
-                  <span>🖼️ Arquivo</span>
+                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1">
+                  <span>🖼️ Ícone</span>
                   <input type="file" id="iconFile_make" accept="image/png,image/*" onchange="handleEntityIconUpload('make', event)" class="hidden" />
                 </label>
               </div>
@@ -383,7 +429,7 @@
             </div>
             <div id="iconActionRow_make" class="hidden flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
               <span>Logo vinculada à montadora</span>
-              <button type="button" onclick="removeEntityIconFromField('make')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover ícone</button>
+              <button type="button" onclick="removeEntityIconFromField('make')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover</button>
             </div>
             <div id="dropdown_make" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
           </div>
@@ -403,8 +449,7 @@
           </div>
         </div>
 
-        <!-- STATUS & VALOR -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
             <select id="fieldStatus" onchange="handleStatusChange()"
@@ -424,7 +469,6 @@
           </div>
         </div>
 
-        <!-- CAMPOS EXCLUSIVOS DE PRÉ-VENDA -->
         <div id="preSaleFieldsWrapper" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/35">
           <div>
             <label class="block text-xs font-medium text-amber-300 mb-1">Previsão de Chegada</label>
@@ -433,10 +477,10 @@
           </div>
 
           <div class="relative">
-            <label class="block text-xs font-medium text-amber-300 mb-1">Pré-venda com (Vendedor / Loja)</label>
+            <label class="block text-xs font-medium text-amber-300 mb-1">Pré-venda com</label>
             <div class="relative">
               <input type="text" id="fieldPreSaleVendor" autocomplete="off"
-                placeholder="Selecione ou digite novo..."
+                placeholder="Vendedor / Loja..."
                 onfocus="openComboDropdown('vendor')"
                 oninput="filterComboDropdown('vendor')"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
@@ -447,18 +491,17 @@
           </div>
         </div>
 
-        <!-- MARCA DA MINIATURA (COM ÍCONE .PNG) & ANO -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="relative">
             <div class="flex items-center justify-between mb-1">
               <label class="text-xs font-medium text-slate-300">Marca da Miniatura *</label>
               <div class="flex items-center gap-2">
                 <button type="button" onclick="setIconPasteTarget({ source: 'carModal', category: 'brand' }, this)"
-                  class="text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer" title="Armar Ctrl+V para colar ícone .png da marca">
+                  class="hidden sm:inline text-[11px] text-slate-300 hover:text-amber-300 cursor-pointer">
                   📋 Colar .png
                 </button>
-                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1" title="Anexar logo .png para esta marca de miniatura">
-                  <span>🖼️ Arquivo</span>
+                <label class="text-[11px] text-amber-400 hover:text-amber-300 cursor-pointer flex items-center gap-1">
+                  <span>🖼️ Ícone</span>
                   <input type="file" id="iconFile_brand" accept="image/png,image/*" onchange="handleEntityIconUpload('brand', event)" class="hidden" />
                 </label>
               </div>
@@ -475,19 +518,18 @@
             </div>
             <div id="iconActionRow_brand" class="hidden flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
               <span>Logo vinculada à marca</span>
-              <button type="button" onclick="removeEntityIconFromField('brand')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover ícone</button>
+              <button type="button" onclick="removeEntityIconFromField('brand')" class="text-rose-400 hover:text-rose-300 cursor-pointer">Remover</button>
             </div>
             <div id="dropdown_brand" class="hidden absolute z-50 w-full mt-1 max-h-44 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl"></div>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Ano da Marca / Lançamento</label>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Ano da Marca</label>
             <input type="text" id="fieldBrandYear" placeholder="Ex: 2026"
               class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
           </div>
         </div>
 
-        <!-- SÉRIE & Nº SÉRIE -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="relative">
             <label class="block text-xs font-medium text-slate-300 mb-1">Série</label>
@@ -504,21 +546,20 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Nº Série (MINI GT, POP Race...)</label>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nº Série</label>
             <input type="text" id="fieldSerialNumber" autocomplete="off"
-              placeholder="Ex: #812, MGT00812, PR64-120..."
+              placeholder="Ex: #812, MGT00812..."
               class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
           </div>
         </div>
 
-        <!-- FOTOS (ARQUIVO, COLAR IMAGEM OU LINK) -->
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Fotos (Arquivo, Colar ou Link)</label>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Foto da Miniatura</label>
           <input type="file" id="fieldPhotoFile" accept="image/*" onchange="processPhotoFile(event)"
-            class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-amber-400 mb-2 cursor-pointer" />
+            class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-amber-400 mb-2 cursor-pointer" />
           
           <div id="pastePhotoZone" tabindex="0"
-            class="mb-2 px-3 py-2.5 rounded-lg bg-slate-950/90 border border-dashed border-slate-600 hover:border-amber-500 focus:border-amber-400 focus:outline-none text-xs text-slate-400 text-center cursor-pointer transition">
+            class="hidden sm:block mb-2 px-3 py-2.5 rounded-lg bg-slate-950/90 border border-dashed border-slate-600 hover:border-amber-500 focus:border-amber-400 focus:outline-none text-xs text-slate-400 text-center cursor-pointer transition">
             📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada
           </div>
 
@@ -530,14 +571,10 @@
             <img id="previewImg" class="h-36 w-full object-contain bg-slate-950 rounded-lg border border-slate-700" />
             <button type="button" onclick="clearPhotoPreview()"
               class="absolute top-2 right-2 px-2 py-1 rounded bg-rose-950/90 hover:bg-rose-800 text-rose-200 text-[11px] font-bold cursor-pointer">
-              Remover foto
+              Remover
             </button>
           </div>
         </div>
-
-        <p class="text-[11px] text-slate-400">
-          💡 Os ícones <strong>.png</strong> anexados em <strong>Montadora</strong> ou <strong>Marca da Miniatura</strong> são sincronizados na nuvem entre PC e celular.
-        </p>
 
         <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
           <button type="button" onclick="closeCarModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm cursor-pointer">
@@ -552,15 +589,15 @@
   </div>
 
   <!-- MODAL DE GERENCIAMENTO DAS LISTAS E ÍCONES -->
-  <div id="listsModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="panel w-full max-w-3xl rounded-2xl p-6 my-8 shadow-2xl">
-      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
-        <h2 class="text-xl font-bold text-white">Gerenciar Opções Salvas e Ícones (.png)</h2>
-        <button onclick="closeListsModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+  <div id="listsModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="panel w-full max-w-3xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="flex justify-between items-center mb-3 pb-3 border-b border-slate-800">
+        <h2 class="text-lg sm:text-xl font-bold text-white">Listas e Ícones (.png)</h2>
+        <button onclick="closeListsModal()" class="text-slate-400 hover:text-white text-2xl leading-none p-1 cursor-pointer">×</button>
       </div>
-      <p class="text-xs text-slate-400 mb-4">Adicione ou remova itens e vincule logos <strong>.png</strong> (via arquivo ou <strong>Ctrl+V</strong>) às suas Montadoras e Marcas da Miniatura.</p>
+      <p class="text-xs text-slate-400 mb-4">Gerencie suas opções e vincule logos <strong>.png</strong> às Montadoras e Marcas da Miniatura.</p>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="listsManagerContainer"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4" id="listsManagerContainer"></div>
 
       <div class="flex justify-end mt-5 pt-3 border-t border-slate-800">
         <button onclick="closeListsModal()" class="px-5 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm cursor-pointer">
@@ -571,35 +608,35 @@
   </div>
 
   <!-- MODAL DE RECORTE E POSICIONAMENTO DO BANNER -->
-  <div id="bannerCropModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this)closeBannerCropModal()">
-    <div class="panel w-full max-w-4xl rounded-2xl p-6 my-8 shadow-2xl">
+  <div id="bannerCropModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" onclick="if(event.target===this)closeBannerCropModal()">
+    <div class="panel w-full max-w-4xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
       <div class="flex justify-between items-center mb-3 pb-3 border-b border-slate-800">
         <div>
-          <h2 class="text-xl font-bold text-white">✂️ Enquadrar e Cortar Banner</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Arraste a imagem para mover, use o zoom para aproximar e escolha a altura do banner.</p>
+          <h2 class="text-lg sm:text-xl font-bold text-white">✂️ Ajustar Banner</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Arraste para enquadrar e ajuste o zoom.</p>
         </div>
-        <button type="button" onclick="closeBannerCropModal()" class="text-slate-400 hover:text-white text-2xl leading-none cursor-pointer">×</button>
+        <button type="button" onclick="closeBannerCropModal()" class="text-slate-400 hover:text-white text-2xl leading-none p-1 cursor-pointer">×</button>
       </div>
 
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
           <span class="inline-flex items-center gap-1.5 text-amber-300 font-medium">
-            ✋ Clique e arraste dentro da moldura para mover a imagem
+            ✋ Arraste a imagem na moldura
           </span>
           <div class="flex items-center gap-2">
             <button type="button" onclick="armBannerPaste(this)"
-              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
-              📋 Colar outra (Ctrl+V)
+              class="hidden sm:inline px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+              📋 Colar (Ctrl+V)
             </button>
             <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer">
-              🖼️ Carregar outra
+              🖼️ Trocar imagem
               <input type="file" accept="image/*" onchange="handleBannerFileUpload(event, true)" class="hidden" />
             </label>
           </div>
         </div>
 
         <div id="cropStage"
-          class="relative w-full h-52 overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner">
+          class="relative w-full h-44 sm:h-52 overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none">
           <img id="cropStageImg" alt="Prévia do corte" draggable="false"
             class="absolute top-0 left-0 max-w-none pointer-events-none select-none" />
           <div class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
@@ -615,10 +652,10 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/90 border border-slate-800 rounded-xl p-3">
           <div>
             <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-300 font-medium">🔍 Zoom (Corte)</span>
+              <span class="text-slate-300 font-medium">🔍 Zoom</span>
               <span id="cropZoomLabel" class="text-amber-400 font-bold">100%</span>
             </div>
             <input type="range" id="cropZoomSlider" min="100" max="320" step="1" value="100"
@@ -627,39 +664,39 @@
           </div>
 
           <div>
-            <label class="block text-xs text-slate-300 font-medium mb-1">📐 Altura do Banner</label>
+            <label class="block text-xs text-slate-300 font-medium mb-1">📐 Altura</label>
             <select id="cropHeightSelect" onchange="updateBannerHeightPreset(this.value)"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:border-amber-500 focus:outline-none">
-              <option value="compact">Compacto (136px)</option>
-              <option value="medium" selected>Médio (192px)</option>
-              <option value="tall">Alto (256px)</option>
+              <option value="compact">Compacto</option>
+              <option value="medium" selected>Médio</option>
+              <option value="tall">Alto</option>
             </select>
           </div>
 
-          <div class="flex items-end gap-2">
+          <div class="flex items-end">
             <button type="button" onclick="resetBannerTransform()"
               class="w-full px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer">
-              ↺ Centralizar Imagem
+              ↺ Centralizar
             </button>
           </div>
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 mt-5 pt-4 border-t border-slate-800">
+      <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
         <button type="button" onclick="closeBannerCropModal()"
           class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm cursor-pointer">
           Cancelar
         </button>
         <button type="button" onclick="saveBannerCrop()"
           class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">
-          Aplicar Corte no Banner
+          Aplicar Corte
         </button>
       </div>
     </div>
   </div>
 
   <script>
-    // --- CONFIGURAÇÃO DO FIREBASE (REALTIME DATABASE + AUTH) ---
+    // --- CONFIGURAÇÃO DO FIREBASE ---
     const firebaseConfig = {
       apiKey: "AIzaSyA4EwPuqCYNb3GCTv8TIwUGUZE59B_fvQs",
       authDomain: "minha-garagem-diecast.firebaseapp.com",
@@ -680,6 +717,24 @@
     let uploadedBase64 = '';
     let photoCleared = false;
     let pendingModalIcons = { make: '', brand: '' };
+
+    // Menu Mobile
+    function toggleMobileHeaderMenu(e) {
+      e.stopPropagation();
+      const dd = document.getElementById('mobileHeaderDropdown');
+      if (dd) dd.classList.toggle('hidden');
+    }
+
+    function closeMobileHeaderMenu() {
+      const dd = document.getElementById('mobileHeaderDropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#mobileHeaderDropdown') && !e.target.closest('#mobileMenuBtn')) {
+        closeMobileHeaderMenu();
+      }
+    });
 
     // Estado das Abas
     let activeStatusTab = 'Resume';
@@ -748,14 +803,14 @@
       const badge = document.getElementById('syncStatusBadge');
       if (!badge) return;
       if (state === 'saving') {
-        badge.textContent = '• ⏳ Salvando...';
-        badge.className = 'text-[11px] text-amber-400';
+        badge.textContent = '⏳ Salvando...';
+        badge.className = 'text-[11px] text-amber-400 truncate';
       } else if (state === 'error') {
-        badge.textContent = '• ⚠️ Erro de conexão';
-        badge.className = 'text-[11px] text-rose-400';
+        badge.textContent = '⚠️ Offline';
+        badge.className = 'text-[11px] text-rose-400 truncate';
       } else {
-        badge.textContent = '• ☁️ Sincronizado';
-        badge.className = 'text-[11px] text-emerald-400';
+        badge.textContent = '☁️ Sincronizado';
+        badge.className = 'text-[11px] text-emerald-400 truncate';
       }
     }
 
@@ -814,7 +869,7 @@
       }
     });
 
-    // --- SINCRONIZAÇÃO EM TEMPO REAL COM REALTIME DATABASE ---
+    // --- SINCRONIZAÇÃO EM TEMPO REAL ---
     function startRealtimeSync() {
       const ref = getUserRef();
       if (!ref) return;
@@ -823,19 +878,16 @@
       ref.on('value', (snapshot) => {
         const data = snapshot.val() || {};
 
-        // 1. Miniaturas
         const rawCars = data.miniaturas || {};
         collection = Object.values(rawCars).filter(Boolean);
         collection.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-        // 2. Ícones .png
         const rawIcons = data.entityIcons || {};
         entityIcons = {
           make: (rawIcons.make && typeof rawIcons.make === 'object') ? rawIcons.make : {},
           brand: (rawIcons.brand && typeof rawIcons.brand === 'object') ? rawIcons.brand : {}
         };
 
-        // 3. Listas personalizadas
         const rawLists = data.customLists || {};
         customLists = {
           make: Array.isArray(rawLists.make) ? rawLists.make : Object.values(rawLists.make || {}),
@@ -846,7 +898,6 @@
         };
         syncListsFromCollection(false);
 
-        // 4. Banner
         const savedBanner = data.bannerConfig || {};
         if (savedBanner.sourceImage) {
           bannerConfig = {
@@ -897,7 +948,7 @@
       setSyncStatus('synced');
     }
 
-    // --- ÍCONES .PNG DE MONTADORA E MARCA DA MINIATURA ---
+    // --- ÍCONES .PNG ---
     async function saveEntityIcons() {
       const ref = getUserRef('entityIcons');
       if (!ref) return;
@@ -907,7 +958,6 @@
     }
 
     function normalizeKey(name) {
-      // Realtime Database não aceita caracteres . $ # [ ] / nas chaves
       return (name || '').trim().toLowerCase().replace(/[.$#\[\]\/]/g, '_');
     }
 
@@ -1007,7 +1057,7 @@
       return `<img src="${src}" alt="" class="${sizeClass} object-contain inline-block shrink-0" />`;
     }
 
-    // --- GERENCIAMENTO DAS LISTAS PERSONALIZÁVEIS ---
+    // --- LISTAS PERSONALIZÁVEIS ---
     async function saveCustomLists() {
       const ref = getUserRef('customLists');
       if (!ref) return;
@@ -1145,14 +1195,14 @@
         const isActive = activeStatusTab === tab.key;
         return `
           <button type="button" onclick="selectStatusTab('${tab.key}')"
-            class="px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition cursor-pointer ${
+            class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap transition cursor-pointer ${
               isActive
                 ? 'bg-slate-800 text-white border border-amber-500/40 shadow-sm'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border border-transparent'
             }">
             <span>${tab.icon}</span>
             <span>${tab.label}</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] sm:text-[11px] ${
               isActive ? 'bg-amber-500/20 text-amber-300 font-bold' : 'bg-slate-900 text-slate-400'
             }">${counts[tab.key] || 0}</span>
           </button>
@@ -1162,7 +1212,7 @@
       const viewModes = [
         { key: 'all',      label: 'Todos',          icon: '☰' },
         { key: 'byMake',   label: 'Por Montadora',  icon: '🏭' },
-        { key: 'byBrand',  label: 'Por Marca Mini', icon: '🏷️' }
+        { key: 'byBrand',  label: 'Por Marca',      icon: '🏷️' }
       ];
       if (activeStatusTab === 'Resume') {
         viewModes.push({ key: 'byStatus', label: 'Por Status', icon: '📌' });
@@ -1175,7 +1225,7 @@
         const isActive = activeViewMode === vm.key;
         return `
           <button type="button" onclick="selectViewMode('${vm.key}')"
-            class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+            class="px-2.5 py-1.5 sm:px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 whitespace-nowrap transition cursor-pointer ${
               isActive
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
                 : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 border border-slate-800'
@@ -1221,7 +1271,7 @@
       renderContent();
     }
 
-    // --- FILTRO AVANÇADO MULTI-SELEÇÃO ---
+    // --- FILTRO AVANÇADO ---
     function toggleAdvancedFilterPanel() {
       isAdvancedFilterOpen = !isAdvancedFilterOpen;
       document.getElementById('advancedFilterPanel').classList.toggle('hidden', !isAdvancedFilterOpen);
@@ -1313,11 +1363,10 @@
           advancedFilters[f.key].forEach(val => {
             const display = formatFilterValueLabel(f.key, val);
             pills.push(`
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200">
-                <span class="text-slate-400">${f.label}:</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[11px] text-amber-200">
                 <strong class="font-semibold text-amber-300">${escapeHtml(display)}</strong>
                 <button type="button" onclick="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(val)}')"
-                  class="text-amber-300 hover:text-white font-bold ml-0.5 cursor-pointer" title="Remover filtro">×</button>
+                  class="text-amber-300 hover:text-white font-bold ml-0.5 cursor-pointer">×</button>
               </span>
             `);
           });
@@ -1329,9 +1378,9 @@
         const options = getAdvancedFilterOptions(f.key);
         const selected = advancedFilters[f.key];
         return `
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                 <span>${f.icon}</span>
                 <span>${f.label}</span>
                 ${selected.length > 0 ? `<span class="text-amber-400">(${selected.length})</span>` : ''}
@@ -1341,9 +1390,9 @@
                   class="text-[11px] text-slate-400 hover:text-amber-400 cursor-pointer">Limpar</button>
               ` : ''}
             </div>
-            <div class="max-h-36 overflow-y-auto space-y-1 pr-1">
+            <div class="max-h-32 overflow-y-auto space-y-1 pr-1">
               ${options.length === 0
-                ? '<p class="text-[11px] text-slate-500 italic">Nenhuma opção cadastrada.</p>'
+                ? '<p class="text-[11px] text-slate-500 italic">Nenhuma opção.</p>'
                 : options.map(opt => {
                   const isChecked = selected.includes(opt);
                   const display = formatFilterValueLabel(f.key, opt);
@@ -1370,7 +1419,7 @@
       }).join('');
     }
 
-    // --- BANNER PERSONALIZÁVEL COM RECORTE INTERATIVO ---
+    // --- BANNER PERSONALIZÁVEL ---
     let bannerConfig = {
       sourceImage: '',
       croppedImage: '',
@@ -1387,15 +1436,15 @@
     let bannerPasteArmed = false;
 
     const BANNER_HEIGHT_CLASSES = {
-      compact: 'h-32 sm:h-36',
-      medium: 'h-40 sm:h-52',
-      tall: 'h-52 sm:h-64'
+      compact: 'h-24 sm:h-36',
+      medium: 'h-32 sm:h-52',
+      tall: 'h-44 sm:h-64'
     };
 
     const CROP_STAGE_HEIGHT_CLASSES = {
-      compact: 'h-36',
-      medium: 'h-52',
-      tall: 'h-64'
+      compact: 'h-32 sm:h-36',
+      medium: 'h-44 sm:h-52',
+      tall: 'h-56 sm:h-64'
     };
 
     function renderGarageBanner() {
@@ -1479,7 +1528,7 @@
       const zoomSlider = document.getElementById('cropZoomSlider');
       const heightSelect = document.getElementById('cropHeightSelect');
 
-      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[draftBanner.heightPreset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner`;
+      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[draftBanner.heightPreset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none`;
       zoomSlider.value = Math.round(draftBanner.zoom * 100);
       document.getElementById('cropZoomLabel').textContent = `${Math.round(draftBanner.zoom * 100)}%`;
       heightSelect.value = draftBanner.heightPreset;
@@ -1536,7 +1585,7 @@
       if (!draftBanner) return;
       draftBanner.heightPreset = preset;
       const stage = document.getElementById('cropStage');
-      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[preset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner`;
+      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[preset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none`;
       positionCropStageImage();
     }
 
@@ -1729,10 +1778,10 @@
       const preSaleTotal = preSales.reduce((sum, c) => sum + (parseFloat(c.value) || 0), 0);
 
       document.getElementById('kpiOwned').textContent = completed.length;
-      document.getElementById('kpiStatusSub').textContent = `${blackBoxCount} Caixa Preta • ${exposedCount} Expostos`;
+      document.getElementById('kpiStatusSub').textContent = `${blackBoxCount} Caixa • ${exposedCount} Expostos`;
       document.getElementById('kpiTotalSpent').textContent = formatBRL(totalSpent);
       document.getElementById('kpiPreSaleCount').textContent = preSales.length;
-      document.getElementById('kpiPreSaleValue').textContent = `${formatBRL(preSaleTotal)} em pré-vendas`;
+      document.getElementById('kpiPreSaleValue').textContent = `${formatBRL(preSaleTotal)}`;
     }
 
     function renderPreSaleTimeline() {
@@ -1764,17 +1813,17 @@
       document.getElementById('clearMonthBtn').classList.toggle('hidden', selectedMonths.length === 0);
 
       grid.innerHTML = sortedKeys.map(key => {
-        const label = key === 'Sem data' ? 'Sem mês definido' : formatMonthLabel(key);
+        const label = key === 'Sem data' ? 'Sem mês' : formatMonthLabel(key);
         const isSelected = selectedMonths.includes(key);
         return `
           <button onclick="filterByArrivalMonth('${key}')"
-            class="px-3.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+            class="px-3 py-1.5 rounded-lg border text-left shrink-0 whitespace-nowrap transition cursor-pointer ${
               isSelected
                 ? 'bg-amber-500/25 border-amber-400 text-white'
                 : 'bg-slate-900/90 border-slate-700/80 hover:border-amber-500/50 text-slate-200'
             }">
             <div class="text-xs font-bold text-amber-400">${label}</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">${grouped[key].count} mini(s) • ${formatBRL(grouped[key].total)}</div>
+            <div class="text-[10px] text-slate-300 mt-0.5">${grouped[key].count} mini(s) • ${formatBRL(grouped[key].total)}</div>
           </button>
         `;
       }).join('');
@@ -1790,20 +1839,20 @@
 
     function buildCardHtml(item) {
       const mediaInner = item.photo
-        ? `<img src="${item.photo}" alt="${escapeHtml(item.model)}" class="w-full h-44 object-contain bg-slate-950 p-1.5" />`
-        : `<div class="w-full h-44 bg-slate-950 flex items-center justify-center text-slate-700 text-4xl">🚘</div>`;
+        ? `<img src="${item.photo}" alt="${escapeHtml(item.model)}" class="w-full h-32 sm:h-44 object-contain bg-slate-950 p-1.5" />`
+        : `<div class="w-full h-32 sm:h-44 bg-slate-950 flex items-center justify-center text-slate-700 text-3xl sm:text-4xl">🚘</div>`;
 
-      const brandIcon = renderEntityIconTag('brand', item.brand, 'w-3.5 h-3.5');
+      const brandIcon = renderEntityIconTag('brand', item.brand, 'w-3 h-3 sm:w-3.5 sm:h-3.5');
       const brandBadge = item.brand
-        ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[11px] font-semibold text-amber-300 shadow">${brandIcon}<span>${escapeHtml(item.brand)}</span></span>`
+        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-amber-300 shadow max-w-[115px] sm:max-w-none truncate">${brandIcon}<span class="truncate">${escapeHtml(item.brand)}</span></span>`
         : '';
       const yearBadge = item.brandYear
-        ? `<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[11px] font-semibold text-slate-200 shadow">${escapeHtml(item.brandYear)}</span>`
+        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-slate-200 shadow">${escapeHtml(item.brandYear)}</span>`
         : '';
 
       const photoOverlay = (brandBadge || yearBadge)
-        ? `<div class="pointer-events-none flex items-start justify-between gap-2 p-2.5">
-             <div class="flex items-center gap-1.5 min-w-0">${brandBadge}</div>
+        ? `<div class="pointer-events-none flex items-start justify-between gap-1 p-1.5 sm:p-2.5">
+             <div class="flex items-center gap-1 min-w-0">${brandBadge}</div>
              <div class="shrink-0">${yearBadge}</div>
            </div>`
         : '';
@@ -1818,25 +1867,25 @@
       const isPreSale = item.status === 'Pre-Sale';
       const hasPreSaleInfo = isPreSale && (item.arrivalMonth || item.preSaleVendor);
       const preSaleTags = hasPreSaleInfo
-        ? `<div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap gap-1.5">
-             ${item.arrivalMonth ? `<span class="inline-block px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-medium">📅 Chegada: ${formatMonthLabel(item.arrivalMonth)}</span>` : ''}
-             ${item.preSaleVendor ? `<span class="inline-block px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
+        ? `<div class="mt-2 pt-1.5 border-t border-slate-800/80 flex flex-wrap gap-1">
+             ${item.arrivalMonth ? `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-medium">📅 ${formatMonthLabel(item.arrivalMonth)}</span>` : ''}
+             ${item.preSaleVendor ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium truncate max-w-full">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
            </div>`
         : '';
 
       return `
-        <div onclick="openDetailModal('${item.id}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 transition cursor-pointer group">
+        <div onclick="openDetailModal('${item.id}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 active:scale-[0.99] transition cursor-pointer group">
           <div>
             ${photoBlock}
-            <div class="p-3.5">
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
+            <div class="p-2.5 sm:p-3.5">
+              <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                 ${escapeHtml(item.make || 'Montadora')}
               </p>
-              <h3 class="font-bold text-white text-base leading-snug mt-0.5 group-hover:text-amber-400 transition">
+              <h3 class="font-bold text-white text-xs sm:text-base leading-snug mt-0.5 line-clamp-2 group-hover:text-amber-400 transition">
                 ${escapeHtml(item.model || 'Sem modelo')}
               </h3>
               ${item.carName ? `
-                <p class="text-xs text-slate-300 mt-1 line-clamp-2">
+                <p class="text-[11px] sm:text-xs text-slate-400 sm:text-slate-300 mt-0.5 line-clamp-1 sm:line-clamp-2">
                   ${escapeHtml(item.carName)}
                 </p>` : ''}
               ${preSaleTags}
@@ -1892,7 +1941,7 @@
 
       if (activeViewMode === 'all') {
         container.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
             ${filtered.map(buildCardHtml).join('')}
           </div>
         `;
@@ -1938,25 +1987,25 @@
 
       sortedGroups.forEach(grp => grp.items.sort(compareGroupedItems));
 
-      container.innerHTML = `<div class="space-y-4">` + sortedGroups.map(grp => {
+      container.innerHTML = `<div class="space-y-3 sm:space-y-4">` + sortedGroups.map(grp => {
         const groupId = `${activeViewMode}_${grp.key}`;
         const isCollapsed = !!collapsedGroups[groupId];
         return `
           <div data-group-key="${escapeAttr(groupId)}" class="panel rounded-xl overflow-hidden">
             <button type="button" onclick="toggleGroupCollapse('${escapeAttr(groupId)}')"
-              class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
-              <div class="flex items-center gap-2.5">
-                <span class="text-xs text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
-                <span class="px-2.5 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 ${grp.badgeClass}">
+              class="w-full px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[11px] text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
+                <span class="px-2 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 truncate ${grp.badgeClass}">
                   ${grp.iconHtml}
-                  <span>${escapeHtml(grp.label)}</span>
+                  <span class="truncate">${escapeHtml(grp.label)}</span>
                 </span>
-                <span class="text-xs font-semibold text-slate-400">${grp.items.length}</span>
+                <span class="text-xs font-semibold text-slate-400 shrink-0">${grp.items.length}</span>
               </div>
-              <span class="text-xs font-bold text-emerald-400">${formatBRL(grp.totalValue)}</span>
+              <span class="text-xs font-bold text-emerald-400 shrink-0">${formatBRL(grp.totalValue)}</span>
             </button>
             ${isCollapsed ? '' : `
-              <div class="p-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              <div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
                 ${grp.items.map(buildCardHtml).join('')}
               </div>
             `}
@@ -2185,7 +2234,7 @@
         compressAndSetImage(imageBlob);
         const zone = document.getElementById('pastePhotoZone');
         if (zone) {
-          zone.innerHTML = '✅ <strong class="text-emerald-400">Imagem colada com sucesso!</strong> (Cole outra para substituir)';
+          zone.innerHTML = '✅ <strong class="text-emerald-400">Imagem colada com sucesso!</strong>';
           setTimeout(() => {
             zone.innerHTML = '📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada';
           }, 2500);
@@ -2261,7 +2310,7 @@
       await deleteCarRecord(id);
     }
 
-    // --- GERENCIADOR DE LISTAS E ÍCONES (.PNG) ---
+    // --- GERENCIADOR DE LISTAS E ÍCONES ---
     function openListsModal() {
       renderListsManager();
       document.getElementById('listsModal').classList.remove('hidden');
@@ -2280,14 +2329,14 @@
         { key: 'brand', title: 'Marcas da Miniatura', hasIcon: true },
         { key: 'model', title: 'Modelos', hasIcon: false },
         { key: 'series', title: 'Séries', hasIcon: false },
-        { key: 'vendor', title: 'Pré-venda com (Vendedores / Lojas)', hasIcon: false }
+        { key: 'vendor', title: 'Pré-venda com', hasIcon: false }
       ];
 
       const container = document.getElementById('listsManagerContainer');
       container.innerHTML = categories.map(cat => {
         const items = customLists[cat.key] || [];
         return `
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
             <h3 class="text-xs font-bold uppercase text-amber-400 mb-2">${cat.title} (${items.length})</h3>
             <div class="flex gap-1.5 mb-2.5">
               <input type="text" id="newOpt_${cat.key}" placeholder="Novo item..."
@@ -2295,7 +2344,7 @@
               <button type="button" onclick="addCustomOption('${cat.key}')"
                 class="px-2.5 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer">+</button>
             </div>
-            <div class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+            <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
               ${items.length === 0
                 ? '<p class="text-[11px] text-slate-500">Nenhuma opção salva ainda.</p>'
                 : items.map((val, idx) => {
@@ -2306,18 +2355,18 @@
                     activeIconPasteTarget.name === val;
                   const iconControls = cat.hasIcon ? `
                     <button type="button" onclick="setIconPasteTarget({ source: 'listsModal', category: '${cat.key}', name: '${escapeAttr(val)}' }, this)"
-                      class="px-1.5 py-0.5 rounded text-[10px] cursor-pointer shrink-0 transition ${
+                      class="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] cursor-pointer shrink-0 transition ${
                         isPasteArmed
                           ? 'bg-amber-500 text-slate-950 font-bold'
                           : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                      }" title="Selecionar este item e apertar Ctrl+V para colar .png">
+                      }">
                       ${isPasteArmed ? 'Ctrl+V ativo' : 'Colar .png'}
                     </button>
-                    <label class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer shrink-0" title="Anexar ícone .png">
-                      ${iconSrc ? 'Trocar' : '+ Arq.'}
+                    <label class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer shrink-0">
+                      ${iconSrc ? 'Trocar' : '+ Ícone'}
                       <input type="file" accept="image/png,image/*" onchange="uploadIconInManager('${cat.key}', '${escapeAttr(val)}', event)" class="hidden" />
                     </label>
-                    ${iconSrc ? `<button type="button" onclick="deleteIconInManager('${cat.key}', '${escapeAttr(val)}')" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer shrink-0" title="Remover ícone">✕</button>` : ''}
+                    ${iconSrc ? `<button type="button" onclick="deleteIconInManager('${cat.key}', '${escapeAttr(val)}')" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer shrink-0">✕</button>` : ''}
                   ` : '';
 
                   return `
@@ -2329,7 +2378,7 @@
                       <div class="flex items-center gap-1.5 shrink-0">
                         ${iconControls}
                         <button type="button" onclick="removeCustomOption('${cat.key}', ${idx})"
-                          class="text-rose-400 hover:text-rose-300 ml-1 font-bold cursor-pointer" title="Excluir da lista">×</button>
+                          class="text-rose-400 hover:text-rose-300 ml-1 font-bold cursor-pointer">×</button>
                       </div>
                     </div>
                   `;
@@ -2371,7 +2420,7 @@
       renderListsManager();
     }
 
-    // --- BACKUP, RESTAURAÇÃO E CSV DO NOTION ---
+    // --- BACKUP, RESTAURAÇÃO E CSV ---
     function downloadBackup() {
       const payload = {
         exportedAt: new Date().toISOString(),
@@ -2586,7 +2635,7 @@
 
       const statusEl = document.getElementById('detailInfoStatus');
       statusEl.textContent = st.label;
-      statusEl.className = `inline-block mt-1 px-2.5 py-0.5 rounded border text-xs font-medium ${st.badge}`;
+      statusEl.className = `inline-block mt-1 px-2 py-0.5 rounded border text-[11px] font-medium ${st.badge}`;
 
       document.getElementById('detailInfoBrand').innerHTML = `${brandIcon}<span>${escapeHtml(item.brand || '—')}</span>`;
       document.getElementById('detailInfoYear').textContent = item.brandYear || '—';
@@ -2627,13 +2676,14 @@
     function closeDetailModal() {
       document.getElementById('detailModal').classList.add('hidden');
     }
-  if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js').catch((err) => {
-      console.warn('Service Worker não registrado:', err);
-    });
-  });
-}
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch((err) => {
+          console.warn('Service Worker não registrado:', err);
+        });
+      });
+    }
   </script>
 </body>
 </html>
