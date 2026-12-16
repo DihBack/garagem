@@ -196,7 +196,7 @@
               <input type="file" accept="image/*" onchange="handleBannerFileUpload(event)" class="hidden" />
             </label>
             <button type="button" onclick="removeGarageBanner()"
-              class="px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-[11px] sm:text-xs font-medium shadow backdrop-blur-sm cursor-pointer" title="Remover banner">
+              class="px-2.5 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-[11px] sm:text-xs font-medium shadow backdrop-blur-sm cursor-pointer" title="Remover banner">
               ✕
             </button>
           </div>
@@ -288,7 +288,12 @@
         <div id="activeAdvancedTagsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80"></div>
 
         <!-- PAINEL EXPANSÍVEL DO FILTRO AVANÇADO -->
-        <div id="advancedFilterPanel" class="hidden pt-2.5 border-t border-slate-800/80">
+        <div id="advancedFilterPanel" class="hidden pt-2.5 border-t border-slate-800/80 space-y-2.5">
+          <div class="relative">
+            <input type="text" id="advancedFilterSearch" oninput="renderAdvancedFiltersUI()"
+              placeholder="Pesquisar opções nos filtros avançados (montadora, marca, série, ano, mês, vendedor)..."
+              class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
           <div id="advancedFilterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
         </div>
       </div>
@@ -423,6 +428,7 @@
                 placeholder="Selecione ou digite nova..."
                 onfocus="openComboDropdown('make')"
                 oninput="onEntityInput('make')"
+                onkeydown="handleComboKeyDown('make', event)"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
               <button type="button" onclick="toggleComboDropdown('make')" tabindex="-1"
                 class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
@@ -441,6 +447,7 @@
                 placeholder="Selecione ou digite novo..."
                 onfocus="openComboDropdown('model')"
                 oninput="filterComboDropdown('model')"
+                onkeydown="handleComboKeyDown('model', event)"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
               <button type="button" onclick="toggleComboDropdown('model')" tabindex="-1"
                 class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
@@ -454,11 +461,11 @@
             <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
             <select id="fieldStatus" onchange="handleStatusChange()"
               class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none">
+              <option value="Exposed">Exposto</option>
               <option value="Wishlist">Lista de Desejos</option>
               <option value="Trade/Sell">Troca / Venda</option>
               <option value="Pre-Sale">Pré-venda</option>
               <option value="Black Box">Caixa Preta</option>
-              <option value="Exposed">Exposto</option>
             </select>
           </div>
 
@@ -483,6 +490,7 @@
                 placeholder="Vendedor / Loja..."
                 onfocus="openComboDropdown('vendor')"
                 oninput="filterComboDropdown('vendor')"
+                onkeydown="handleComboKeyDown('vendor', event)"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
               <button type="button" onclick="toggleComboDropdown('vendor')" tabindex="-1"
                 class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
@@ -512,6 +520,7 @@
                 placeholder="Selecione ou digite nova..."
                 onfocus="openComboDropdown('brand')"
                 oninput="onEntityInput('brand')"
+                onkeydown="handleComboKeyDown('brand', event)"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
               <button type="button" onclick="toggleComboDropdown('brand')" tabindex="-1"
                 class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
@@ -538,6 +547,7 @@
                 placeholder="Selecione ou digite nova..."
                 onfocus="openComboDropdown('series')"
                 oninput="filterComboDropdown('series')"
+                onkeydown="handleComboKeyDown('series', event)"
                 class="w-full pl-3 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
               <button type="button" onclick="toggleComboDropdown('series')" tabindex="-1"
                 class="absolute inset-y-0 right-0 px-2.5 text-slate-400 hover:text-amber-400 text-xs cursor-pointer">▼</button>
@@ -738,7 +748,7 @@
 
     // Estado das Abas
     let activeStatusTab = 'Resume';
-    let activeViewMode = 'all';
+    let activeViewMode = 'byMake';
     let collapsedGroups = {};
 
     // Estado do Filtro Avançado
@@ -780,6 +790,22 @@
       brand: 'fieldBrand',
       series: 'fieldSeries',
       vendor: 'fieldPreSaleVendor'
+    };
+
+    let comboActiveIndex = {
+      make: -1,
+      model: -1,
+      brand: -1,
+      series: -1,
+      vendor: -1
+    };
+
+    let comboCurrentMatches = {
+      make: [],
+      model: [],
+      brand: [],
+      series: [],
+      vendor: []
     };
 
     const STATUS_META = {
@@ -1101,17 +1127,19 @@
       }
     }
 
-    // --- DROPDOWN PERSONALIZADO ---
+    // --- DROPDOWN PERSONALIZADO (COM NAVEGAÇÃO POR SETAS) ---
     function closeAllComboDropdowns() {
       Object.keys(COMBO_FIELD_IDS).forEach(key => {
         const dd = document.getElementById(`dropdown_${key}`);
         if (dd) dd.classList.add('hidden');
+        comboActiveIndex[key] = -1;
       });
     }
 
     function openComboDropdown(category) {
       closeAllComboDropdowns();
-      renderComboDropdown(category, '');
+      const input = document.getElementById(COMBO_FIELD_IDS[category]);
+      renderComboDropdown(category, input ? input.value : '');
       const dd = document.getElementById(`dropdown_${category}`);
       if (dd) dd.classList.remove('hidden');
     }
@@ -1132,6 +1160,7 @@
       const input = document.getElementById(COMBO_FIELD_IDS[category]);
       const dd = document.getElementById(`dropdown_${category}`);
       if (!input || !dd) return;
+      comboActiveIndex[category] = -1;
       renderComboDropdown(category, input.value);
       dd.classList.remove('hidden');
     }
@@ -1142,26 +1171,97 @@
       const q = (filterText || '').trim().toLowerCase();
       const items = customLists[category] || [];
       const matches = q ? items.filter(v => v.toLowerCase().includes(q)) : items;
+      comboCurrentMatches[category] = matches;
 
       if (matches.length === 0) {
+        comboActiveIndex[category] = -1;
         dd.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400 italic">
           ${items.length === 0 ? 'Nenhuma opção salva ainda — digite para cadastrar.' : 'Nenhuma opção encontrada — será salva ao confirmar.'}
         </div>`;
         return;
       }
 
-      dd.innerHTML = matches.map(val => {
+      if (comboActiveIndex[category] >= matches.length) {
+        comboActiveIndex[category] = matches.length - 1;
+      }
+
+      const activeIdx = comboActiveIndex[category];
+      dd.innerHTML = matches.map((val, idx) => {
         const iconHtml = (category === 'make' || category === 'brand')
           ? renderEntityIconTag(category, val, 'w-4 h-4')
           : '';
+        const isHighlighted = idx === activeIdx;
         return `
-          <button type="button" onmousedown="selectComboOption('${category}', '${escapeAttr(val)}')"
-            class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/20 hover:text-amber-300 border-b border-slate-800/60 last:border-b-0 cursor-pointer transition flex items-center gap-2">
+          <button type="button" data-combo-idx="${idx}"
+            onmousedown="selectComboOption('${category}', '${escapeAttr(val)}')"
+            onmouseenter="setComboActiveIndex('${category}', ${idx}, false)"
+            class="w-full text-left px-3 py-2 text-xs border-b border-slate-800/60 last:border-b-0 cursor-pointer transition flex items-center gap-2 ${
+              isHighlighted
+                ? 'bg-amber-500/25 text-amber-300 font-semibold'
+                : 'text-slate-200 hover:bg-amber-500/20 hover:text-amber-300'
+            }">
             ${iconHtml}
             <span>${escapeHtml(val)}</span>
           </button>
         `;
       }).join('');
+
+      if (activeIdx >= 0) {
+        const activeEl = dd.querySelector(`[data-combo-idx="${activeIdx}"]`);
+        if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function setComboActiveIndex(category, idx, shouldRender = true) {
+      const matches = comboCurrentMatches[category] || [];
+      if (matches.length === 0) {
+        comboActiveIndex[category] = -1;
+        return;
+      }
+      if (idx < 0) idx = matches.length - 1;
+      if (idx >= matches.length) idx = 0;
+      comboActiveIndex[category] = idx;
+
+      if (shouldRender) {
+        const input = document.getElementById(COMBO_FIELD_IDS[category]);
+        renderComboDropdown(category, input ? input.value : '');
+      }
+    }
+
+    function handleComboKeyDown(category, event) {
+      const dd = document.getElementById(`dropdown_${category}`);
+      const matches = comboCurrentMatches[category] || [];
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (dd && dd.classList.contains('hidden')) {
+          openComboDropdown(category);
+        }
+        if (matches.length > 0) {
+          const nextIdx = comboActiveIndex[category] < 0 ? 0 : comboActiveIndex[category] + 1;
+          setComboActiveIndex(category, nextIdx, true);
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (dd && dd.classList.contains('hidden')) {
+          openComboDropdown(category);
+        }
+        if (matches.length > 0) {
+          const prevIdx = comboActiveIndex[category] < 0 ? matches.length - 1 : comboActiveIndex[category] - 1;
+          setComboActiveIndex(category, prevIdx, true);
+        }
+      } else if (event.key === 'Enter') {
+        if (dd && !dd.classList.contains('hidden') && comboActiveIndex[category] >= 0 && matches[comboActiveIndex[category]]) {
+          event.preventDefault();
+          selectComboOption(category, matches[comboActiveIndex[category]]);
+        }
+      } else if (event.key === 'Escape') {
+        if (dd && !dd.classList.contains('hidden')) {
+          event.preventDefault();
+          dd.classList.add('hidden');
+          comboActiveIndex[category] = -1;
+        }
+      }
     }
 
     function selectComboOption(category, value) {
@@ -1210,15 +1310,15 @@
       }).join('');
 
       const viewModes = [
-        { key: 'all',      label: 'Todos',          icon: '☰' },
-        { key: 'byMake',   label: 'Por Montadora',  icon: '🏭' },
-        { key: 'byBrand',  label: 'Por Marca',      icon: '🏷️' }
+        { key: 'byMake',  label: 'Por Montadora', icon: '🏭' },
+        { key: 'byBrand', label: 'Por Marca',     icon: '🏷️' }
       ];
       if (activeStatusTab === 'Resume') {
         viewModes.push({ key: 'byStatus', label: 'Por Status', icon: '📌' });
       } else if (activeViewMode === 'byStatus') {
-        activeViewMode = 'all';
+        activeViewMode = 'byMake';
       }
+      viewModes.push({ key: 'all', label: 'Todos', icon: '☰' });
 
       const viewBar = document.getElementById('viewModeTabsBar');
       viewBar.innerHTML = viewModes.map(vm => {
@@ -1274,8 +1374,13 @@
     // --- FILTRO AVANÇADO ---
     function toggleAdvancedFilterPanel() {
       isAdvancedFilterOpen = !isAdvancedFilterOpen;
-      document.getElementById('advancedFilterPanel').classList.toggle('hidden', !isAdvancedFilterOpen);
+      const panel = document.getElementById('advancedFilterPanel');
+      panel.classList.toggle('hidden', !isAdvancedFilterOpen);
       document.getElementById('advancedFilterArrow').textContent = isAdvancedFilterOpen ? '▲' : '▼';
+      if (isAdvancedFilterOpen) {
+        const searchInput = document.getElementById('advancedFilterSearch');
+        if (searchInput) searchInput.focus();
+      }
     }
 
     function getAdvancedFilterOptions(fieldKey) {
@@ -1332,6 +1437,8 @@
       Object.keys(advancedFilters).forEach(k => {
         advancedFilters[k] = [];
       });
+      const advSearch = document.getElementById('advancedFilterSearch');
+      if (advSearch) advSearch.value = '';
       renderAdvancedFiltersUI();
       renderPreSaleTimeline();
       renderContent();
@@ -1342,6 +1449,8 @@
       const tagsBar = document.getElementById('activeAdvancedTagsBar');
       const badge = document.getElementById('advancedFilterBadge');
       const clearBtn = document.getElementById('clearAdvancedFiltersBtn');
+      const advSearchInput = document.getElementById('advancedFilterSearch');
+      const searchQuery = (advSearchInput ? advSearchInput.value : '').trim().toLowerCase();
 
       Object.keys(advancedFilters).forEach(key => {
         const valid = new Set(getAdvancedFilterOptions(key));
@@ -1351,7 +1460,7 @@
       const totalSelected = Object.values(advancedFilters).reduce((sum, arr) => sum + arr.length, 0);
       badge.textContent = totalSelected;
       badge.classList.toggle('hidden', totalSelected === 0);
-      clearBtn.classList.toggle('hidden', totalSelected === 0);
+      clearBtn.classList.toggle('hidden', totalSelected === 0 && !searchQuery);
 
       if (totalSelected === 0) {
         tagsBar.innerHTML = '';
@@ -1375,7 +1484,13 @@
       }
 
       grid.innerHTML = ADVANCED_FILTER_FIELDS.map(f => {
-        const options = getAdvancedFilterOptions(f.key);
+        const allOptions = getAdvancedFilterOptions(f.key);
+        const options = searchQuery
+          ? allOptions.filter(opt => {
+              const display = formatFilterValueLabel(f.key, opt).toLowerCase();
+              return opt.toLowerCase().includes(searchQuery) || display.includes(searchQuery);
+            })
+          : allOptions;
         const selected = advancedFilters[f.key];
         return `
           <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
@@ -1392,7 +1507,7 @@
             </div>
             <div class="max-h-32 overflow-y-auto space-y-1 pr-1">
               ${options.length === 0
-                ? '<p class="text-[11px] text-slate-500 italic">Nenhuma opção.</p>'
+                ? `<p class="text-[11px] text-slate-500 italic">${searchQuery ? 'Nenhuma opção corresponde à busca.' : 'Nenhuma opção.'}</p>`
                 : options.map(opt => {
                   const isChecked = selected.includes(opt);
                   const display = formatFilterValueLabel(f.key, opt);
@@ -2030,7 +2145,7 @@
         document.getElementById('fieldCarName').value = car.carName || '';
         document.getElementById('fieldMake').value = car.make || '';
         document.getElementById('fieldModel').value = car.model || '';
-        document.getElementById('fieldStatus').value = STATUS_META[car.status] ? car.status : 'Wishlist';
+        document.getElementById('fieldStatus').value = STATUS_META[car.status] ? car.status : 'Exposed';
         document.getElementById('fieldArrivalMonth').value = car.status === 'Pre-Sale' ? (car.arrivalMonth || '') : '';
         document.getElementById('fieldPreSaleVendor').value = car.status === 'Pre-Sale' ? (car.preSaleVendor || '') : '';
         document.getElementById('fieldBrand').value = car.brand || '';
@@ -2048,6 +2163,8 @@
         document.getElementById('editCarId').value = '';
         if (activeStatusTab !== 'Resume' && STATUS_META[activeStatusTab]) {
           document.getElementById('fieldStatus').value = activeStatusTab;
+        } else {
+          document.getElementById('fieldStatus').value = 'Exposed';
         }
       }
       updateModalEntityIconUI('make');
@@ -2535,7 +2652,7 @@
           if (!model && !make && !carName) continue;
 
           const rawStatus = iStatus >= 0 ? (cols[iStatus] || '').toLowerCase() : '';
-          let mappedStatus = 'Wishlist';
+          let mappedStatus = 'Exposed';
           if (rawStatus.includes('wish') || rawStatus.includes('desejo')) mappedStatus = 'Wishlist';
           else if (rawStatus.includes('trade') || rawStatus.includes('sell') || rawStatus.includes('troca')) mappedStatus = 'Trade/Sell';
           else if (rawStatus.includes('pre') || rawStatus.includes('pré')) mappedStatus = 'Pre-Sale';
