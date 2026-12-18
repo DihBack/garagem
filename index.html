@@ -258,7 +258,7 @@
           <div class="flex items-center gap-2 text-xs text-slate-400 ml-auto">
             <select id="sortSelect" onchange="renderContent()" title="Ordenar miniaturas"
               class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
-              <option value="default" selected>Padrão (Modelo → Ano/Previsão → Nome)</option>
+              <option value="default" selected>Padrão (Modelo → Nome → Marca → Ano/Previsão)</option>
               <option value="recent">Mais recentes</option>
               <option value="make_model">Montadora → Modelo</option>
               <option value="value_desc">Maior valor</option>
@@ -1870,6 +1870,12 @@
         const modelCmp = (a.model || '').trim().localeCompare((b.model || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
         if (modelCmp !== 0) return modelCmp;
 
+        const nameCmp = (a.carName || '').trim().localeCompare((b.carName || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
+        if (nameCmp !== 0) return nameCmp;
+
+        const brandCmp = (a.brand || '').trim().localeCompare((b.brand || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
+        if (brandCmp !== 0) return brandCmp;
+
         const isPreSale = activeStatusTab === 'Pre-Sale' || (a.status === 'Pre-Sale' && b.status === 'Pre-Sale');
         if (isPreSale) {
           const arrivalA = (a.arrivalMonth || '').trim();
@@ -1885,7 +1891,7 @@
           if (yearA !== yearB) return yearA - yearB;
         }
 
-        return (a.carName || '').trim().localeCompare((b.carName || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
+        return 0;
       }
       if (mode === 'value_desc') return (parseFloat(b.value) || 0) - (parseFloat(a.value) || 0);
       if (mode === 'value_asc') return (parseFloat(a.value) || 0) - (parseFloat(b.value) || 0);
