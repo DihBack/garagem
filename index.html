@@ -1911,8 +1911,8 @@
 
       const filtered = collection.filter(item => {
         const tabMatch = activeStatusTab === 'Resume'
-  ? item.status !== 'Wishlist'
-  : item.status === activeStatusTab;
+          ? item.status !== 'Wishlist'
+          : item.status === activeStatusTab;
         const textMatch = !query || [item.carName, item.make, item.model, item.brand, item.series, item.serialNumber, item.brandYear, item.preSaleVendor].some(v => (v || '').toLowerCase().includes(query));
         const makeMatch = advancedFilters.make.length === 0 || advancedFilters.make.includes((item.make || '').trim());
         const modelMatch = advancedFilters.model.length === 0 || advancedFilters.model.includes((item.model || '').trim());
