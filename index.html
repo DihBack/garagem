@@ -26,7 +26,6 @@
     input[type="month"]::-webkit-calendar-picker-indicator {
       filter: invert(1);
     }
-    /* Barra de rolagem oculta para abas horizontais no mobile */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -34,9 +33,35 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.18s ease-out;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+  <!-- TOAST DISCRETO (SUBSTITUI ALERT BLOQUEANTE) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- MODAL DE CONFIRMAÇÃO (SUBSTITUI CONFIRM NATIVO) -->
+  <div id="confirmModal" class="fixed inset-0 z-[65] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-slate-700">
+      <h3 id="confirmTitle" class="text-base font-bold text-white">Confirmar ação</h3>
+      <p id="confirmMessage" class="text-xs sm:text-sm text-slate-300 mt-2"></p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" id="confirmOkBtn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm cursor-pointer">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- TELA DE CARREGAMENTO INICIAL -->
   <div id="authLoadingScreen" class="fixed inset-0 z-50 bg-[#090d16] flex flex-col items-center justify-center p-4">
@@ -75,10 +100,10 @@
       </form>
     </div>
   </div>
-  
+
   <!-- APLICAÇÃO PRINCIPAL -->
   <div id="mainWorkspace" class="hidden flex-1 flex flex-col pb-6">
-    <!-- CABEÇALHO RESPONSIVO (COMPACTO NO ANDROID, COMPLETO NO PC) -->
+    <!-- CABEÇALHO RESPONSIVO -->
     <header class="panel sticky top-0 z-30 border-b border-slate-800">
       <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -88,11 +113,12 @@
             <div class="flex items-center gap-1.5">
               <span id="collectorBadge" class="hidden sm:inline text-xs text-amber-400">Coleção Privada</span>
               <span id="syncStatusBadge" class="text-[11px] text-emerald-400 truncate">☁️ Sincronizado</span>
+              <span id="storageEstimateBadge" class="hidden md:inline text-[11px] text-slate-400 truncate">• 0 KB</span>
             </div>
           </div>
         </div>
 
-        <!-- Ações Desktop (ocultas no mobile para não quebrar linha) -->
+        <!-- Ações Desktop -->
         <div class="hidden lg:flex items-center gap-2">
           <button onclick="openCarModal()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
             + Nova Miniatura
@@ -116,7 +142,7 @@
           </button>
         </div>
 
-        <!-- Ações Mobile / Tablet (uma única linha limpa) -->
+        <!-- Ações Mobile / Tablet -->
         <div class="flex lg:hidden items-center gap-1.5 shrink-0 relative">
           <button onclick="openCarModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 active:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
             + Nova
@@ -126,7 +152,6 @@
             ⋯
           </button>
 
-          <!-- Dropdown Mobile -->
           <div id="mobileHeaderDropdown" class="hidden absolute right-0 top-full mt-2 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl py-1.5 z-50 text-xs">
             <button type="button" onclick="closeMobileHeaderMenu(); openListsModal()"
               class="w-full text-left px-3.5 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
@@ -157,7 +182,6 @@
     <!-- BANNER PERSONALIZÁVEL DA GARAGEM -->
     <section id="garageBannerSection" class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-6">
       <div class="panel rounded-xl sm:rounded-2xl overflow-hidden relative group border border-slate-800/90 shadow-lg">
-        <!-- Estado sem imagem -->
         <div id="bannerEmptyState" class="py-4 px-3.5 sm:py-6 sm:px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-950/95">
           <div class="flex items-center gap-2.5 text-left w-full sm:w-auto">
             <span class="text-xl sm:text-2xl shrink-0">🖼️</span>
@@ -178,7 +202,6 @@
           </div>
         </div>
 
-        <!-- Estado com imagem ativa -->
         <div id="bannerActiveState" class="hidden relative">
           <div id="bannerViewport" class="relative w-full h-32 sm:h-52 overflow-hidden bg-slate-950 select-none">
             <img id="bannerRenderedImg" alt="Banner da Garagem" class="w-full h-full object-cover pointer-events-none transition-none" />
@@ -204,39 +227,44 @@
       </div>
     </section>
 
-    <!-- RESUMO FINANCEIRO E ESTATÍSTICAS (COMPACTO NO MOBILE) -->
+    <!-- RESUMO FINANCEIRO E ESTATÍSTICAS (PONTO 3) -->
     <section class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-5">
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <div class="panel rounded-xl p-3 sm:p-4">
           <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Na Garagem</p>
           <p id="kpiOwned" class="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">0</p>
-          <p id="kpiStatusSub" class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">0 Caixa Preta • 0 Expostos</p>
+          <p id="kpiStatusSub" class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">0 Caixa • 0 Expostos</p>
         </div>
         <div class="panel rounded-xl p-3 sm:p-4">
           <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Pré-vendas</p>
           <p id="kpiPreSaleCount" class="text-xl sm:text-2xl font-bold text-amber-400 mt-0.5 sm:mt-1">0</p>
           <p id="kpiPreSaleValue" class="text-[10px] sm:text-[11px] text-amber-300/80 mt-0.5 truncate">R$ 0,00</p>
         </div>
-        <div class="col-span-2 sm:col-span-1 panel rounded-xl p-3 sm:p-4 flex sm:block items-center justify-between">
-          <div>
-            <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Gastos Totais (Na Garagem)</p>
-            <p id="kpiTotalSpent" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-0.5 sm:mt-1">R$ 0,00</p>
-          </div>
-          <p class="text-[10px] sm:text-[11px] text-slate-400 sm:mt-1 text-right sm:text-left">Itens adquiridos</p>
+        <div class="panel rounded-xl p-3 sm:p-4">
+          <p class="text-[10px] sm:text-xs text-slate-400 uppercase font-medium">Gastos Totais</p>
+          <p id="kpiTotalSpent" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-0.5 sm:mt-1">R$ 0,00</p>
+          <p id="kpiAvgTicket" class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ticket médio: R$ 0,00</p>
         </div>
       </div>
     </section>
 
-    <!-- ABAS PRINCIPAIS DE STATUS + SUB-ABAS DE VISUALIZAÇÃO (ROLAGEM HORIZONTAL LIMPA NO MOBILE) -->
+    <!-- ABAS PRINCIPAIS DE STATUS + SUB-ABAS DE VISUALIZAÇÃO + ORDENAÇÃO -->
     <section class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-3 sm:pt-6">
       <div class="panel rounded-xl p-2.5 sm:p-3.5 space-y-2.5 sm:space-y-3">
-        <!-- Nível 1: Abas de Status -->
         <div id="statusTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-800/90 pb-2.5 sm:pb-3"></div>
 
-        <!-- Nível 2: Sub-abas de Visualização -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="viewModeTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"></div>
           <div class="flex items-center gap-2 text-xs text-slate-400 ml-auto">
+            <select id="sortSelect" onchange="renderContent()" title="Ordenar miniaturas"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
+              <option value="recent">Mais recentes</option>
+              <option value="make_model">Montadora → Modelo</option>
+              <option value="value_desc">Maior valor</option>
+              <option value="value_asc">Menor valor</option>
+              <option value="year_desc">Ano (mais novo)</option>
+              <option value="year_asc">Ano (mais antigo)</option>
+            </select>
             <button type="button" onclick="toggleAllGroups(true)" id="expandAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Expandir</button>
             <span id="groupDivider" class="hidden">•</span>
             <button type="button" onclick="toggleAllGroups(false)" id="collapseAllBtn" class="hidden hover:text-amber-400 cursor-pointer">Recolher</button>
@@ -284,10 +312,8 @@
           </div>
         </div>
 
-        <!-- RESUMO DE TAGS ATIVAS -->
         <div id="activeAdvancedTagsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80"></div>
 
-        <!-- PAINEL EXPANSÍVEL DO FILTRO AVANÇADO -->
         <div id="advancedFilterPanel" class="hidden pt-2.5 border-t border-slate-800/80 space-y-2.5">
           <div class="relative">
             <input type="text" id="advancedFilterSearch" oninput="renderAdvancedFiltersUI()"
@@ -299,7 +325,7 @@
       </div>
     </section>
 
-    <!-- ÁREA DE EXIBIÇÃO (2 COLUNAS NO ANDROID, 3-4 NO PC) -->
+    <!-- ÁREA DE EXIBIÇÃO -->
     <main class="max-w-7xl mx-auto w-full px-3 sm:px-4 pt-4 sm:pt-6 flex-1">
       <div id="emptyBanner" class="hidden text-center py-14 panel rounded-2xl">
         <p class="text-4xl mb-3">🏎️</p>
@@ -310,7 +336,7 @@
     </main>
   </div>
 
-  <!-- MODAL DE DETALHES DO ITEM -->
+  <!-- MODAL DE DETALHES DO ITEM (COM AÇÃO RÁPIDA DE STATUS) -->
   <div id="detailModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" onclick="if(event.target===this)closeDetailModal()">
     <div class="panel w-full max-w-2xl rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
       <div class="flex justify-between items-start gap-3 mb-3 pb-3 border-b border-slate-800">
@@ -323,6 +349,12 @@
 
       <div id="detailPhotoWrap" class="mb-4 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
         <img id="detailPhoto" alt="" class="w-full max-h-64 sm:max-h-80 object-contain mx-auto" />
+      </div>
+
+      <!-- Troca rápida de status -->
+      <div class="mb-4 p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-300">Mover status rápido:</span>
+        <div class="flex flex-wrap gap-1.5" id="detailQuickStatusBtns"></div>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs sm:text-sm">
@@ -567,7 +599,7 @@
           <label class="block text-xs font-medium text-slate-300 mb-1">Foto da Miniatura</label>
           <input type="file" id="fieldPhotoFile" accept="image/*" onchange="processPhotoFile(event)"
             class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-amber-400 mb-2 cursor-pointer" />
-          
+
           <div id="pastePhotoZone" tabindex="0"
             class="hidden sm:block mb-2 px-3 py-2.5 rounded-lg bg-slate-950/90 border border-dashed border-slate-600 hover:border-amber-500 focus:border-amber-400 focus:outline-none text-xs text-slate-400 text-center cursor-pointer transition">
             📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada
@@ -576,7 +608,7 @@
           <input type="url" id="fieldPhotoUrl" placeholder="Ou cole a URL da imagem (https://...)"
             oninput="previewUrlPhoto(this.value)"
             class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:border-amber-500 focus:outline-none" />
-          
+
           <div id="previewWrapper" class="hidden relative mt-2">
             <img id="previewImg" class="h-36 w-full object-contain bg-slate-950 rounded-lg border border-slate-700" />
             <button type="button" onclick="clearPhotoPreview()"
@@ -630,9 +662,7 @@
 
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-          <span class="inline-flex items-center gap-1.5 text-amber-300 font-medium">
-            ✋ Arraste a imagem na moldura
-          </span>
+          <span class="inline-flex items-center gap-1.5 text-amber-300 font-medium">✋ Arraste a imagem na moldura</span>
           <div class="flex items-center gap-2">
             <button type="button" onclick="armBannerPaste(this)"
               class="hidden sm:inline px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
@@ -721,12 +751,131 @@
     const auth = firebase.auth();
     const rtdb = firebase.database();
 
+    // Opcional: configure um endpoint de upload externo (ex.: Cloudflare Worker / Cloudinary unsigned)
+    // para evitar gravar base64 pesado dentro do Realtime Database.
+    const EXTERNAL_IMAGE_UPLOAD_URL = '';
+
     let currentUser = null;
     let userDataListenerRef = null;
     let collection = [];
     let uploadedBase64 = '';
     let photoCleared = false;
     let pendingModalIcons = { make: '', brand: '' };
+
+    // --- TOAST & CONFIRM ---
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-700 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-700 text-rose-200',
+        info: 'bg-slate-900/95 border-slate-700 text-slate-100'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-anim px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm shadow-xl ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function openConfirmModal({ title = 'Confirmar ação', message = '', okText = 'Confirmar' }) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        okBtn.textContent = okText;
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(result);
+        };
+
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+        modal.classList.remove('hidden');
+      });
+    }
+
+    // --- ESCAPAMENTO COMPLETO (PONTO 2) ---
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isSafeUrl(url) {
+      const clean = (url || '').trim();
+      if (!clean) return false;
+      if (clean.startsWith('data:image/')) return true;
+      try {
+        const parsed = new URL(clean);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // --- PARSER CSV COM SUPORTE A ASPAS (PONTO 2) ---
+    function parseCsvRows(text, delimiter) {
+      const rows = [];
+      let current = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delimiter) {
+          current.push(cell.trim());
+          cell = '';
+        } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+          current.push(cell.trim());
+          if (current.some(v => v !== '')) rows.push(current);
+          current = [];
+          cell = '';
+          if (ch === '\r') i++;
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || current.length > 0) {
+        current.push(cell.trim());
+        if (current.some(v => v !== '')) rows.push(current);
+      }
+      return rows;
+    }
 
     // Menu Mobile
     function toggleMobileHeaderMenu(e) {
@@ -783,18 +932,8 @@
       { key: 'preSaleVendor', label: 'Pré-venda com',      icon: '🤝' }
     ];
 
-    let customLists = {
-      make: [],
-      model: [],
-      brand: [],
-      series: [],
-      vendor: []
-    };
-
-    let entityIcons = {
-      make: {},
-      brand: {}
-    };
+    let customLists = { make: [], model: [], brand: [], series: [], vendor: [] };
+    let entityIcons = { make: {}, brand: {} };
 
     const COMBO_FIELD_IDS = {
       make: 'fieldMake',
@@ -804,21 +943,8 @@
       vendor: 'fieldPreSaleVendor'
     };
 
-    let comboActiveIndex = {
-      make: -1,
-      model: -1,
-      brand: -1,
-      series: -1,
-      vendor: -1
-    };
-
-    let comboCurrentMatches = {
-      make: [],
-      model: [],
-      brand: [],
-      series: [],
-      vendor: []
-    };
+    let comboActiveIndex = { make: -1, model: -1, brand: -1, series: -1, vendor: -1 };
+    let comboCurrentMatches = { make: [], model: [], brand: [], series: [], vendor: [] };
 
     const STATUS_META = {
       'Wishlist':   { label: 'Lista de Desejos', dot: 'bg-amber-400',   badge: 'bg-amber-900/40 text-amber-300 border-amber-600/40' },
@@ -852,6 +978,15 @@
       }
     }
 
+    function updateStorageEstimateBadge(rawData) {
+      const badge = document.getElementById('storageEstimateBadge');
+      if (!badge) return;
+      const bytes = new Blob([JSON.stringify(rawData || {})]).size;
+      const kb = bytes / 1024;
+      const label = kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${Math.round(kb)} KB`;
+      badge.textContent = `• ${label}`;
+    }
+
     function getUserRef(subpath = '') {
       if (!currentUser) return null;
       const base = `users/${currentUser.uid}`;
@@ -882,18 +1017,21 @@
     });
 
     async function logoutGarage() {
-      if (!confirm('Deseja sair da sua Garagem neste aparelho?')) return;
+      const ok = await openConfirmModal({
+        title: 'Sair da Garagem',
+        message: 'Deseja encerrar a sessão neste aparelho?',
+        okText: 'Sair'
+      });
+      if (!ok) return;
       await auth.signOut();
     }
 
     auth.onAuthStateChanged((user) => {
       document.getElementById('authLoadingScreen').classList.add('hidden');
-
       if (userDataListenerRef) {
         userDataListenerRef.off();
         userDataListenerRef = null;
       }
-
       if (user) {
         currentUser = user;
         document.getElementById('loginScreen').classList.add('hidden');
@@ -907,7 +1045,6 @@
       }
     });
 
-    // --- SINCRONIZAÇÃO EM TEMPO REAL ---
     function startRealtimeSync() {
       const ref = getUserRef();
       if (!ref) return;
@@ -915,6 +1052,7 @@
 
       ref.on('value', (snapshot) => {
         const data = snapshot.val() || {};
+        updateStorageEstimateBadge(data);
 
         const rawCars = data.miniaturas || {};
         collection = Object.values(rawCars).filter(Boolean);
@@ -937,25 +1075,14 @@
         syncListsFromCollection(false);
 
         const savedBanner = data.bannerConfig || {};
-        if (savedBanner.sourceImage) {
-          bannerConfig = {
-            sourceImage: savedBanner.sourceImage || '',
-            croppedImage: savedBanner.croppedImage || savedBanner.sourceImage || '',
-            zoom: Number(savedBanner.zoom) || 1,
-            panX: typeof savedBanner.panX === 'number' ? savedBanner.panX : 0.5,
-            panY: typeof savedBanner.panY === 'number' ? savedBanner.panY : 0.5,
-            heightPreset: savedBanner.heightPreset || 'medium'
-          };
-        } else {
-          bannerConfig = {
-            sourceImage: '',
-            croppedImage: '',
-            zoom: 1,
-            panX: 0.5,
-            panY: 0.5,
-            heightPreset: 'medium'
-          };
-        }
+        bannerConfig = savedBanner.sourceImage ? {
+          sourceImage: savedBanner.sourceImage || '',
+          croppedImage: savedBanner.croppedImage || savedBanner.sourceImage || '',
+          zoom: Number(savedBanner.zoom) || 1,
+          panX: typeof savedBanner.panX === 'number' ? savedBanner.panX : 0.5,
+          panY: typeof savedBanner.panY === 'number' ? savedBanner.panY : 0.5,
+          heightPreset: savedBanner.heightPreset || 'medium'
+        } : { sourceImage: '', croppedImage: '', zoom: 1, panX: 0.5, panY: 0.5, heightPreset: 'medium' };
 
         renderGarageBanner();
         renderAdvancedFiltersUI();
@@ -1008,11 +1135,8 @@
     async function setEntityIcon(category, name, dataUrl) {
       const k = normalizeKey(name);
       if (!k || !entityIcons[category]) return;
-      if (dataUrl) {
-        entityIcons[category][k] = dataUrl;
-      } else {
-        delete entityIcons[category][k];
-      }
+      if (dataUrl) entityIcons[category][k] = dataUrl;
+      else delete entityIcons[category][k];
       await saveEntityIcons();
     }
 
@@ -1023,7 +1147,7 @@
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement('canvas');
-            const maxDim = 96;
+            const maxDim = 72;
             const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
             canvas.width = Math.max(1, Math.round(img.width * ratio));
             canvas.height = Math.max(1, Math.round(img.height * ratio));
@@ -1043,10 +1167,8 @@
       const img = document.getElementById(`iconPreview_${category}`);
       const actionRow = document.getElementById(`iconActionRow_${category}`);
       if (!input || !img || !actionRow) return;
-
       const val = input.value.trim();
       const iconData = pendingModalIcons[category] || getEntityIcon(category, val);
-
       if (iconData) {
         img.src = iconData;
         img.classList.remove('hidden');
@@ -1073,9 +1195,7 @@
       const pngData = await resizePngIcon(file);
       pendingModalIcons[category] = pngData;
       const currentName = document.getElementById(COMBO_FIELD_IDS[category]).value.trim();
-      if (currentName) {
-        await setEntityIcon(category, currentName, pngData);
-      }
+      if (currentName) await setEntityIcon(category, currentName, pngData);
       updateModalEntityIconUI(category);
       event.target.value = '';
     }
@@ -1083,19 +1203,17 @@
     async function removeEntityIconFromField(category) {
       pendingModalIcons[category] = '';
       const currentName = document.getElementById(COMBO_FIELD_IDS[category]).value.trim();
-      if (currentName) {
-        await setEntityIcon(category, currentName, '');
-      }
+      if (currentName) await setEntityIcon(category, currentName, '');
       updateModalEntityIconUI(category);
     }
 
     function renderEntityIconTag(category, name, sizeClass = 'w-4 h-4') {
       const src = getEntityIcon(category, name);
-      if (!src) return '';
-      return `<img src="${src}" alt="" class="${sizeClass} object-contain inline-block shrink-0" />`;
+      if (!src || !isSafeUrl(src)) return '';
+      return `<img src="${escapeAttr(src)}" alt="" class="${sizeClass} object-contain inline-block shrink-0" />`;
     }
 
-    // --- LISTAS PERSONALIZÁVEIS ---
+    // --- LISTAS ---
     async function saveCustomLists() {
       const ref = getUserRef('customLists');
       if (!ref) return;
@@ -1119,13 +1237,7 @@
     function syncListsFromCollection(persist = true) {
       let changed = false;
       collection.forEach(item => {
-        [
-          ['make', item.make],
-          ['model', item.model],
-          ['brand', item.brand],
-          ['series', item.series],
-          ['vendor', item.preSaleVendor]
-        ].forEach(([key, val]) => {
+        [['make', item.make], ['model', item.model], ['brand', item.brand], ['series', item.series], ['vendor', item.preSaleVendor]].forEach(([key, val]) => {
           const clean = (val || '').trim();
           if (clean && !customLists[key].some(x => x.toLowerCase() === clean.toLowerCase())) {
             customLists[key].push(clean);
@@ -1139,7 +1251,7 @@
       }
     }
 
-    // --- DROPDOWN PERSONALIZADO (COM NAVEGAÇÃO POR SETAS) ---
+    // --- DROPDOWN COM SETAS ---
     function closeAllComboDropdowns() {
       Object.keys(COMBO_FIELD_IDS).forEach(key => {
         const dd = document.getElementById(`dropdown_${key}`);
@@ -1187,35 +1299,21 @@
 
       if (matches.length === 0) {
         comboActiveIndex[category] = -1;
-        dd.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400 italic">
-          ${items.length === 0 ? 'Nenhuma opção salva ainda — digite para cadastrar.' : 'Nenhuma opção encontrada — será salva ao confirmar.'}
-        </div>`;
+        dd.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400 italic">${items.length === 0 ? 'Nenhuma opção salva ainda.' : 'Nenhuma opção encontrada.'}</div>`;
         return;
       }
-
-      if (comboActiveIndex[category] >= matches.length) {
-        comboActiveIndex[category] = matches.length - 1;
-      }
-
+      if (comboActiveIndex[category] >= matches.length) comboActiveIndex[category] = matches.length - 1;
       const activeIdx = comboActiveIndex[category];
+
       dd.innerHTML = matches.map((val, idx) => {
-        const iconHtml = (category === 'make' || category === 'brand')
-          ? renderEntityIconTag(category, val, 'w-4 h-4')
-          : '';
+        const iconHtml = (category === 'make' || category === 'brand') ? renderEntityIconTag(category, val, 'w-4 h-4') : '';
         const isHighlighted = idx === activeIdx;
-        return `
-          <button type="button" data-combo-idx="${idx}"
-            onmousedown="selectComboOption('${category}', '${escapeAttr(val)}')"
-            onmouseenter="setComboActiveIndex('${category}', ${idx}, false)"
-            class="w-full text-left px-3 py-2 text-xs border-b border-slate-800/60 last:border-b-0 cursor-pointer transition flex items-center gap-2 ${
-              isHighlighted
-                ? 'bg-amber-500/25 text-amber-300 font-semibold'
-                : 'text-slate-200 hover:bg-amber-500/20 hover:text-amber-300'
-            }">
-            ${iconHtml}
-            <span>${escapeHtml(val)}</span>
-          </button>
-        `;
+        return `<button type="button" data-combo-idx="${idx}"
+          onmousedown="selectComboOption('${category}', '${escapeAttr(val)}')"
+          onmouseenter="setComboActiveIndex('${category}', ${idx}, false)"
+          class="w-full text-left px-3 py-2 text-xs border-b border-slate-800/60 last:border-b-0 cursor-pointer transition flex items-center gap-2 ${isHighlighted ? 'bg-amber-500/25 text-amber-300 font-semibold' : 'text-slate-200 hover:bg-amber-500/20 hover:text-amber-300'}">
+          ${iconHtml}<span>${escapeHtml(val)}</span>
+        </button>`;
       }).join('');
 
       if (activeIdx >= 0) {
@@ -1226,14 +1324,8 @@
 
     function setComboActiveIndex(category, idx, shouldRender = true) {
       const matches = comboCurrentMatches[category] || [];
-      if (matches.length === 0) {
-        comboActiveIndex[category] = -1;
-        return;
-      }
-      if (idx < 0) idx = matches.length - 1;
-      if (idx >= matches.length) idx = 0;
-      comboActiveIndex[category] = idx;
-
+      if (matches.length === 0) { comboActiveIndex[category] = -1; return; }
+      comboActiveIndex[category] = (idx + matches.length) % matches.length;
       if (shouldRender) {
         const input = document.getElementById(COMBO_FIELD_IDS[category]);
         renderComboDropdown(category, input ? input.value : '');
@@ -1243,36 +1335,21 @@
     function handleComboKeyDown(category, event) {
       const dd = document.getElementById(`dropdown_${category}`);
       const matches = comboCurrentMatches[category] || [];
-
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        if (dd && dd.classList.contains('hidden')) {
-          openComboDropdown(category);
-        }
-        if (matches.length > 0) {
-          const nextIdx = comboActiveIndex[category] < 0 ? 0 : comboActiveIndex[category] + 1;
-          setComboActiveIndex(category, nextIdx, true);
-        }
+        if (dd && dd.classList.contains('hidden')) openComboDropdown(category);
+        if (matches.length > 0) setComboActiveIndex(category, comboActiveIndex[category] < 0 ? 0 : comboActiveIndex[category] + 1, true);
       } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (dd && dd.classList.contains('hidden')) {
-          openComboDropdown(category);
-        }
-        if (matches.length > 0) {
-          const prevIdx = comboActiveIndex[category] < 0 ? matches.length - 1 : comboActiveIndex[category] - 1;
-          setComboActiveIndex(category, prevIdx, true);
-        }
-      } else if (event.key === 'Enter') {
-        if (dd && !dd.classList.contains('hidden') && comboActiveIndex[category] >= 0 && matches[comboActiveIndex[category]]) {
-          event.preventDefault();
-          selectComboOption(category, matches[comboActiveIndex[category]]);
-        }
-      } else if (event.key === 'Escape') {
-        if (dd && !dd.classList.contains('hidden')) {
-          event.preventDefault();
-          dd.classList.add('hidden');
-          comboActiveIndex[category] = -1;
-        }
+        if (dd && dd.classList.contains('hidden')) openComboDropdown(category);
+        if (matches.length > 0) setComboActiveIndex(category, comboActiveIndex[category] < 0 ? matches.length - 1 : comboActiveIndex[category] - 1, true);
+      } else if (event.key === 'Enter' && dd && !dd.classList.contains('hidden') && comboActiveIndex[category] >= 0 && matches[comboActiveIndex[category]]) {
+        event.preventDefault();
+        selectComboOption(category, matches[comboActiveIndex[category]]);
+      } else if (event.key === 'Escape' && dd && !dd.classList.contains('hidden')) {
+        event.preventDefault();
+        dd.classList.add('hidden');
+        comboActiveIndex[category] = -1;
       }
     }
 
@@ -1280,9 +1357,7 @@
       const input = document.getElementById(COMBO_FIELD_IDS[category]);
       if (input) input.value = value;
       closeAllComboDropdowns();
-      if (category === 'make' || category === 'brand') {
-        updateModalEntityIconUI(category);
-      }
+      if (category === 'make' || category === 'brand') updateModalEntityIconUI(category);
     }
 
     document.addEventListener('click', (e) => {
@@ -1291,7 +1366,7 @@
       }
     });
 
-    // --- ABAS DE STATUS E VISUALIZAÇÃO ---
+    // --- ABAS ---
     function renderTabsBars() {
       const counts = {
         Resume: collection.length,
@@ -1301,121 +1376,68 @@
         'Trade/Sell': collection.filter(c => c.status === 'Trade/Sell').length,
         'Black Box': collection.filter(c => c.status === 'Black Box').length
       };
-
-      const statusBar = document.getElementById('statusTabsBar');
-      statusBar.innerHTML = STATUS_TABS.map(tab => {
+      document.getElementById('statusTabsBar').innerHTML = STATUS_TABS.map(tab => {
         const isActive = activeStatusTab === tab.key;
-        return `
-          <button type="button" onclick="selectStatusTab('${tab.key}')"
-            class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap transition cursor-pointer ${
-              isActive
-                ? 'bg-slate-800 text-white border border-amber-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border border-transparent'
-            }">
-            <span>${tab.icon}</span>
-            <span>${tab.label}</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] sm:text-[11px] ${
-              isActive ? 'bg-amber-500/20 text-amber-300 font-bold' : 'bg-slate-900 text-slate-400'
-            }">${counts[tab.key] || 0}</span>
-          </button>
-        `;
+        return `<button type="button" onclick="selectStatusTab('${tab.key}')"
+          class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap transition cursor-pointer ${isActive ? 'bg-slate-800 text-white border border-amber-500/40 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border border-transparent'}">
+          <span>${tab.icon}</span><span>${tab.label}</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[10px] sm:text-[11px] ${isActive ? 'bg-amber-500/20 text-amber-300 font-bold' : 'bg-slate-900 text-slate-400'}">${counts[tab.key] || 0}</span>
+        </button>`;
       }).join('');
 
       const viewModes = [
-        { key: 'byMake',  label: 'Por Montadora', icon: '🏭' },
-        { key: 'byBrand', label: 'Por Marca',     icon: '🏷️' }
+        { key: 'byMake', label: 'Por Montadora', icon: '🏭' },
+        { key: 'byBrand', label: 'Por Marca', icon: '🏷️' }
       ];
-      if (activeStatusTab === 'Resume') {
-        viewModes.push({ key: 'byStatus', label: 'Por Status', icon: '📌' });
-      } else if (activeViewMode === 'byStatus') {
-        activeViewMode = 'byMake';
-      }
+      if (activeStatusTab === 'Resume') viewModes.push({ key: 'byStatus', label: 'Por Status', icon: '📌' });
+      else if (activeViewMode === 'byStatus') activeViewMode = 'byMake';
       viewModes.push({ key: 'all', label: 'Todos', icon: '☰' });
 
-      const viewBar = document.getElementById('viewModeTabsBar');
-      viewBar.innerHTML = viewModes.map(vm => {
+      document.getElementById('viewModeTabsBar').innerHTML = viewModes.map(vm => {
         const isActive = activeViewMode === vm.key;
-        return `
-          <button type="button" onclick="selectViewMode('${vm.key}')"
-            class="px-2.5 py-1.5 sm:px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 whitespace-nowrap transition cursor-pointer ${
-              isActive
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
-                : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 border border-slate-800'
-            }">
-            <span>${vm.icon}</span>
-            <span>${vm.label}</span>
-          </button>
-        `;
+        return `<button type="button" onclick="selectViewMode('${vm.key}')"
+          class="px-2.5 py-1.5 sm:px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 whitespace-nowrap transition cursor-pointer ${isActive ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold' : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 border border-slate-800'}">
+          <span>${vm.icon}</span><span>${vm.label}</span>
+        </button>`;
       }).join('');
 
       const isGrouped = activeViewMode !== 'all';
-      document.getElementById('expandAllBtn').classList.toggle('hidden', !isGrouped);
-      document.getElementById('groupDivider').classList.toggle('hidden', !isGrouped);
-      document.getElementById('collapseAllBtn').classList.toggle('hidden', !isGrouped);
+      ['expandAllBtn', 'groupDivider', 'collapseAllBtn'].forEach(id => document.getElementById(id).classList.toggle('hidden', !isGrouped));
     }
 
-    function selectStatusTab(statusKey) {
-      activeStatusTab = statusKey;
-      renderTabsBars();
-      renderPreSaleTimeline();
-      renderContent();
-    }
-
-    function selectViewMode(modeKey) {
-      activeViewMode = modeKey;
-      renderTabsBars();
-      renderContent();
-    }
-
-    function toggleGroupCollapse(groupId) {
-      collapsedGroups[groupId] = !collapsedGroups[groupId];
-      renderContent();
-    }
-
+    function selectStatusTab(statusKey) { activeStatusTab = statusKey; renderTabsBars(); renderPreSaleTimeline(); renderContent(); }
+    function selectViewMode(modeKey) { activeViewMode = modeKey; renderTabsBars(); renderContent(); }
+    function toggleGroupCollapse(groupId) { collapsedGroups[groupId] = !collapsedGroups[groupId]; renderContent(); }
     function toggleAllGroups(expand) {
-      if (expand) {
-        collapsedGroups = {};
-      } else {
-        document.querySelectorAll('[data-group-key]').forEach(el => {
-          collapsedGroups[el.getAttribute('data-group-key')] = true;
-        });
-      }
+      if (expand) collapsedGroups = {};
+      else document.querySelectorAll('[data-group-key]').forEach(el => { collapsedGroups[el.getAttribute('data-group-key')] = true; });
       renderContent();
     }
 
     // --- FILTRO AVANÇADO ---
     function toggleAdvancedFilterPanel() {
       isAdvancedFilterOpen = !isAdvancedFilterOpen;
-      const panel = document.getElementById('advancedFilterPanel');
-      panel.classList.toggle('hidden', !isAdvancedFilterOpen);
+      document.getElementById('advancedFilterPanel').classList.toggle('hidden', !isAdvancedFilterOpen);
       document.getElementById('advancedFilterArrow').textContent = isAdvancedFilterOpen ? '▲' : '▼';
-      if (isAdvancedFilterOpen) {
-        const searchInput = document.getElementById('advancedFilterSearch');
-        if (searchInput) searchInput.focus();
-      }
+      if (isAdvancedFilterOpen) document.getElementById('advancedFilterSearch')?.focus();
     }
 
     function onIndividualFilterSearch(fieldKey, value) {
       individualFilterSearches[fieldKey] = value || '';
-      renderSingleFilterCard(fieldKey);
-      const indInput = document.getElementById(`indFilterSearch_${fieldKey}`);
-      if (indInput) {
-        indInput.focus();
-        indInput.setSelectionRange(indInput.value.length, indInput.value.length);
-      }
+      updateSingleFilterCardList(fieldKey);
     }
 
     function clearIndividualFilterSearch(fieldKey) {
       individualFilterSearches[fieldKey] = '';
-      renderSingleFilterCard(fieldKey);
-      const indInput = document.getElementById(`indFilterSearch_${fieldKey}`);
-      if (indInput) indInput.focus();
+      const input = document.getElementById(`indFilterSearch_${fieldKey}`);
+      if (input) input.value = '';
+      updateSingleFilterCardList(fieldKey);
+      input?.focus();
     }
 
     function getAdvancedFilterOptions(fieldKey) {
       const valuesSet = new Set();
       let hasEmptyArrival = false;
-
       collection.forEach(item => {
         if (fieldKey === 'arrivalMonth') {
           if (item.status === 'Pre-Sale') {
@@ -1427,111 +1449,58 @@
           if (val) valuesSet.add(val);
         }
       });
-
       const list = [...valuesSet].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
-      if (fieldKey === 'arrivalMonth' && hasEmptyArrival) {
-        list.push('Sem data');
-      }
+      if (fieldKey === 'arrivalMonth' && hasEmptyArrival) list.push('Sem data');
       return list;
     }
 
     function formatFilterValueLabel(fieldKey, val) {
-      if (fieldKey === 'arrivalMonth') {
-        return val === 'Sem data' ? 'Sem data definida' : formatMonthLabel(val);
-      }
+      if (fieldKey === 'arrivalMonth') return val === 'Sem data' ? 'Sem data definida' : formatMonthLabel(val);
       return val;
     }
 
-    function buildSingleFilterCardHtml(f, globalSearchQuery = '') {
-      const allOptions = getAdvancedFilterOptions(f.key);
-      const localQuery = (individualFilterSearches[f.key] || '').trim().toLowerCase();
-      const combinedQuery = localQuery || globalSearchQuery;
+    function updateSingleFilterCardList(fieldKey) {
+      const listEl = document.getElementById(`filterOptionsList_${fieldKey}`);
+      if (!listEl) { renderAdvancedFiltersUI(); return; }
+      const f = ADVANCED_FILTER_FIELDS.find(x => x.key === fieldKey);
+      const globalQuery = (document.getElementById('advancedFilterSearch')?.value || '').trim().toLowerCase();
+      const localQuery = (individualFilterSearches[fieldKey] || '').trim().toLowerCase();
+      const combinedQuery = localQuery || globalQuery;
 
+      const allOptions = getAdvancedFilterOptions(fieldKey);
       const options = combinedQuery
-        ? allOptions.filter(opt => {
-            const display = formatFilterValueLabel(f.key, opt).toLowerCase();
-            return opt.toLowerCase().includes(combinedQuery) || display.includes(combinedQuery);
-          })
+        ? allOptions.filter(opt => opt.toLowerCase().includes(combinedQuery) || formatFilterValueLabel(fieldKey, opt).toLowerCase().includes(combinedQuery))
         : allOptions;
+      const selected = advancedFilters[fieldKey] || [];
 
-      const selected = advancedFilters[f.key] || [];
-      const hasLocalSearch = Boolean(individualFilterSearches[f.key]);
+      listEl.innerHTML = options.length === 0
+        ? `<p class="text-[11px] text-slate-500 italic">${combinedQuery ? 'Nenhuma opção corresponde à busca.' : 'Nenhuma opção.'}</p>`
+        : options.map(opt => {
+          const isChecked = selected.includes(opt);
+          const display = formatFilterValueLabel(fieldKey, opt);
+          const iconHtml = (fieldKey === 'make' || fieldKey === 'brand') ? renderEntityIconTag(fieldKey, opt, 'w-3.5 h-3.5') : '';
+          return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition ${isChecked ? 'bg-amber-500/20 text-amber-200 border border-amber-500/35' : 'hover:bg-slate-900 text-slate-300 border border-transparent'}">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleAdvancedFilterOption('${fieldKey}', '${escapeAttr(opt)}')" class="rounded accent-amber-500 cursor-pointer" />
+            ${iconHtml}<span class="truncate">${escapeHtml(display)}</span>
+          </label>`;
+        }).join('');
 
-      return `
-        <div id="filterCard_${f.key}" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <span>${f.icon}</span>
-              <span>${f.label}</span>
-              ${selected.length > 0 ? `<span class="text-amber-400">(${selected.length})</span>` : ''}
-            </span>
-            ${selected.length > 0 ? `
-              <button type="button" onclick="clearSingleAdvancedCategory('${f.key}')"
-                class="text-[11px] text-slate-400 hover:text-amber-400 cursor-pointer">Limpar</button>
-            ` : ''}
-          </div>
-
-          <div class="relative mb-2">
-            <input type="text" id="indFilterSearch_${f.key}"
-              value="${escapeHtml(individualFilterSearches[f.key] || '')}"
-              oninput="onIndividualFilterSearch('${f.key}', this.value)"
-              placeholder="Buscar em ${escapeHtml(f.label.toLowerCase())}..."
-              class="w-full px-2.5 py-1.5 ${hasLocalSearch ? 'pr-6' : ''} rounded-lg bg-slate-900 border border-slate-700/80 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
-            ${hasLocalSearch ? `
-              <button type="button" onclick="clearIndividualFilterSearch('${f.key}')"
-                title="Limpar busca de ${escapeHtml(f.label)}"
-                class="absolute inset-y-0 right-0 px-2 text-slate-400 hover:text-white text-xs cursor-pointer">×</button>
-            ` : ''}
-          </div>
-
-          <div class="max-h-32 overflow-y-auto space-y-1 pr-1">
-            ${options.length === 0
-              ? `<p class="text-[11px] text-slate-500 italic">${combinedQuery ? 'Nenhuma opção corresponde à busca.' : 'Nenhuma opção.'}</p>`
-              : options.map(opt => {
-                const isChecked = selected.includes(opt);
-                const display = formatFilterValueLabel(f.key, opt);
-                const iconHtml = (f.key === 'make' || f.key === 'brand')
-                  ? renderEntityIconTag(f.key, opt, 'w-3.5 h-3.5')
-                  : '';
-                return `
-                  <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition ${
-                    isChecked
-                      ? 'bg-amber-500/20 text-amber-200 border border-amber-500/35'
-                      : 'hover:bg-slate-900 text-slate-300 border border-transparent'
-                  }">
-                    <input type="checkbox" ${isChecked ? 'checked' : ''}
-                      onchange="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(opt)}')"
-                      class="rounded accent-amber-500 cursor-pointer" />
-                    ${iconHtml}
-                    <span class="truncate">${escapeHtml(display)}</span>
-                  </label>
-                `;
-              }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderSingleFilterCard(fieldKey) {
-      const fieldDef = ADVANCED_FILTER_FIELDS.find(x => x.key === fieldKey);
-      const cardEl = document.getElementById(`filterCard_${fieldKey}`);
-      if (!fieldDef || !cardEl) {
-        renderAdvancedFiltersUI();
-        return;
+      const countBadge = document.getElementById(`filterCountBadge_${fieldKey}`);
+      if (countBadge) {
+        countBadge.textContent = selected.length > 0 ? `(${selected.length})` : '';
       }
-      const advSearchInput = document.getElementById('advancedFilterSearch');
-      const globalSearchQuery = (advSearchInput ? advSearchInput.value : '').trim().toLowerCase();
-      cardEl.outerHTML = buildSingleFilterCardHtml(fieldDef, globalSearchQuery);
+      const clearBtn = document.getElementById(`filterClearBtn_${fieldKey}`);
+      if (clearBtn) clearBtn.classList.toggle('hidden', selected.length === 0);
+      const clearSearchBtn = document.getElementById(`indFilterClearBtn_${fieldKey}`);
+      if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !localQuery);
+      if (f) void f;
     }
 
     function toggleAdvancedFilterOption(fieldKey, value) {
       const arr = advancedFilters[fieldKey];
       const idx = arr.indexOf(value);
-      if (idx >= 0) {
-        arr.splice(idx, 1);
-      } else {
-        arr.push(value);
-      }
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(value);
       renderAdvancedFiltersUI();
       renderPreSaleTimeline();
       renderContent();
@@ -1546,12 +1515,8 @@
     }
 
     function clearAllAdvancedFilters() {
-      Object.keys(advancedFilters).forEach(k => {
-        advancedFilters[k] = [];
-      });
-      Object.keys(individualFilterSearches).forEach(k => {
-        individualFilterSearches[k] = '';
-      });
+      Object.keys(advancedFilters).forEach(k => { advancedFilters[k] = []; });
+      Object.keys(individualFilterSearches).forEach(k => { individualFilterSearches[k] = ''; });
       const advSearch = document.getElementById('advancedFilterSearch');
       if (advSearch) advSearch.value = '';
       renderAdvancedFiltersUI();
@@ -1564,8 +1529,7 @@
       const tagsBar = document.getElementById('activeAdvancedTagsBar');
       const badge = document.getElementById('advancedFilterBadge');
       const clearBtn = document.getElementById('clearAdvancedFiltersBtn');
-      const advSearchInput = document.getElementById('advancedFilterSearch');
-      const searchQuery = (advSearchInput ? advSearchInput.value : '').trim().toLowerCase();
+      const searchQuery = (document.getElementById('advancedFilterSearch')?.value || '').trim().toLowerCase();
 
       Object.keys(advancedFilters).forEach(key => {
         const valid = new Set(getAdvancedFilterOptions(key));
@@ -1588,75 +1552,77 @@
         ADVANCED_FILTER_FIELDS.forEach(f => {
           advancedFilters[f.key].forEach(val => {
             const display = formatFilterValueLabel(f.key, val);
-            pills.push(`
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[11px] text-amber-200">
-                <strong class="font-semibold text-amber-300">${escapeHtml(display)}</strong>
-                <button type="button" onclick="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(val)}')"
-                  class="text-amber-300 hover:text-white font-bold ml-0.5 cursor-pointer">×</button>
-              </span>
-            `);
+            pills.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[11px] text-amber-200">
+              <strong class="font-semibold text-amber-300">${escapeHtml(display)}</strong>
+              <button type="button" onclick="toggleAdvancedFilterOption('${f.key}', '${escapeAttr(val)}')" class="text-amber-300 hover:text-white font-bold ml-0.5 cursor-pointer">×</button>
+            </span>`);
           });
         });
         tagsBar.innerHTML = pills.join('');
       }
 
-      grid.innerHTML = ADVANCED_FILTER_FIELDS.map(f => buildSingleFilterCardHtml(f, searchQuery)).join('');
+      grid.innerHTML = ADVANCED_FILTER_FIELDS.map(f => {
+        const selected = advancedFilters[f.key] || [];
+        const localSearch = individualFilterSearches[f.key] || '';
+        return `<div id="filterCard_${f.key}" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 sm:p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <span>${f.icon}</span><span>${f.label}</span>
+              <span id="filterCountBadge_${f.key}" class="text-amber-400">${selected.length > 0 ? `(${selected.length})` : ''}</span>
+            </span>
+            <button id="filterClearBtn_${f.key}" type="button" onclick="clearSingleAdvancedCategory('${f.key}')"
+              class="${selected.length > 0 ? '' : 'hidden '}text-[11px] text-slate-400 hover:text-amber-400 cursor-pointer">Limpar</button>
+          </div>
+          <div class="relative mb-2">
+            <input type="text" id="indFilterSearch_${f.key}" value="${escapeAttr(localSearch)}"
+              oninput="onIndividualFilterSearch('${f.key}', this.value)"
+              placeholder="Buscar em ${escapeAttr(f.label.toLowerCase())}..."
+              class="w-full px-2.5 py-1.5 pr-6 rounded-lg bg-slate-900 border border-slate-700/80 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+            <button id="indFilterClearBtn_${f.key}" type="button" onclick="clearIndividualFilterSearch('${f.key}')"
+              class="${localSearch ? '' : 'hidden '}absolute inset-y-0 right-0 px-2 text-slate-400 hover:text-white text-xs cursor-pointer">×</button>
+          </div>
+          <div id="filterOptionsList_${f.key}" class="max-h-32 overflow-y-auto space-y-1 pr-1"></div>
+        </div>`;
+      }).join('');
+
+      ADVANCED_FILTER_FIELDS.forEach(f => updateSingleFilterCardList(f.key));
     }
 
-    // --- BANNER PERSONALIZÁVEL ---
-    let bannerConfig = {
-      sourceImage: '',
-      croppedImage: '',
-      zoom: 1,
-      panX: 0.5,
-      panY: 0.5,
-      heightPreset: 'medium'
-    };
-
-    let draftBanner = null;
-    let isDraggingCrop = false;
-    let dragStartPointer = { x: 0, y: 0 };
-    let dragStartPan = { x: 0.5, y: 0.5 };
-    let bannerPasteArmed = false;
-
-    const BANNER_HEIGHT_CLASSES = {
-      compact: 'h-24 sm:h-36',
-      medium: 'h-32 sm:h-52',
-      tall: 'h-44 sm:h-64'
-    };
-
-    const CROP_STAGE_HEIGHT_CLASSES = {
-      compact: 'h-32 sm:h-36',
-      medium: 'h-44 sm:h-52',
-      tall: 'h-56 sm:h-64'
-    };
+    // --- BANNER ---
+    let bannerConfig = { sourceImage: '', croppedImage: '', zoom: 1, panX: 0.5, panY: 0.5, heightPreset: 'medium' };
+    let draftBanner = null, isDraggingCrop = false, dragStartPointer = { x: 0, y: 0 }, dragStartPan = { x: 0.5, y: 0.5 }, bannerPasteArmed = false;
+    const BANNER_HEIGHT_CLASSES = { compact: 'h-24 sm:h-36', medium: 'h-32 sm:h-52', tall: 'h-44 sm:h-64' };
+    const CROP_STAGE_HEIGHT_CLASSES = { compact: 'h-32 sm:h-36', medium: 'h-44 sm:h-52', tall: 'h-56 sm:h-64' };
 
     function renderGarageBanner() {
       const emptyEl = document.getElementById('bannerEmptyState');
       const activeEl = document.getElementById('bannerActiveState');
-      const viewport = document.getElementById('bannerViewport');
-      const imgEl = document.getElementById('bannerRenderedImg');
-
-      if (!bannerConfig.croppedImage && !bannerConfig.sourceImage) {
-        emptyEl.classList.remove('hidden');
-        activeEl.classList.add('hidden');
-        return;
-      }
-
+      const src = bannerConfig.croppedImage || bannerConfig.sourceImage;
+      if (!src || !isSafeUrl(src)) { emptyEl.classList.remove('hidden'); activeEl.classList.add('hidden'); return; }
       emptyEl.classList.add('hidden');
       activeEl.classList.remove('hidden');
-      viewport.className = `relative w-full ${BANNER_HEIGHT_CLASSES[bannerConfig.heightPreset] || BANNER_HEIGHT_CLASSES.medium} overflow-hidden bg-slate-950 select-none`;
-      imgEl.src = bannerConfig.croppedImage || bannerConfig.sourceImage;
+      document.getElementById('bannerViewport').className = `relative w-full ${BANNER_HEIGHT_CLASSES[bannerConfig.heightPreset] || BANNER_HEIGHT_CLASSES.medium} overflow-hidden bg-slate-950 select-none`;
+      document.getElementById('bannerRenderedImg').src = src;
     }
 
     function armBannerPaste(btnEl = null) {
       bannerPasteArmed = true;
-      if (btnEl) {
-        const orig = btnEl.textContent;
-        btnEl.textContent = '📋 Aperte Ctrl+V agora!';
-        setTimeout(() => {
-          if (btnEl.isConnected) btnEl.textContent = orig;
-        }, 2500);
+      if (btnEl) { const orig = btnEl.textContent; btnEl.textContent = '📋 Aperte Ctrl+V agora!'; setTimeout(() => { if (btnEl.isConnected) btnEl.textContent = orig; }, 2500); }
+    }
+
+    async function uploadExternalImageIfConfigured(dataUrl, folder = 'garage') {
+      if (!EXTERNAL_IMAGE_UPLOAD_URL || !dataUrl.startsWith('data:image/')) return dataUrl;
+      try {
+        const res = await fetch(EXTERNAL_IMAGE_UPLOAD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl, folder, uid: currentUser?.uid || 'anon' })
+        });
+        if (!res.ok) return dataUrl;
+        const json = await res.json();
+        return json.url || dataUrl;
+      } catch (_) {
+        return dataUrl;
       }
     }
 
@@ -1667,12 +1633,12 @@
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement('canvas');
-            const maxWidth = 1800;
+            const maxWidth = 1400;
             const ratio = Math.min(1, maxWidth / img.width);
             canvas.width = Math.round(img.width * ratio);
             canvas.height = Math.round(img.height * ratio);
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL('image/jpeg', 0.88));
+            resolve(canvas.toDataURL('image/jpeg', 0.80));
           };
           img.src = ev.target.result;
         };
@@ -1682,18 +1648,11 @@
 
     async function loadNewBannerImage(blobOrFile) {
       const dataUrl = await readImageAsHighResDataUrl(blobOrFile);
-      draftBanner = {
-        sourceImage: dataUrl,
-        croppedImage: dataUrl,
-        zoom: 1,
-        panX: 0.5,
-        panY: 0.5,
-        heightPreset: bannerConfig.heightPreset || 'medium'
-      };
+      draftBanner = { sourceImage: dataUrl, croppedImage: dataUrl, zoom: 1, panX: 0.5, panY: 0.5, heightPreset: bannerConfig.heightPreset || 'medium' };
       openBannerCropModal(true);
     }
 
-    async function handleBannerFileUpload(event, alreadyInModal = false) {
+    async function handleBannerFileUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
       await loadNewBannerImage(file);
@@ -1701,61 +1660,36 @@
     }
 
     function openBannerCropModal(useExistingDraft = false) {
-      if (!useExistingDraft) {
-        draftBanner = { ...bannerConfig };
-      }
+      if (!useExistingDraft) draftBanner = { ...bannerConfig };
       if (!draftBanner || !draftBanner.sourceImage) return;
-
       const modal = document.getElementById('bannerCropModal');
       const stage = document.getElementById('cropStage');
       const stageImg = document.getElementById('cropStageImg');
-      const zoomSlider = document.getElementById('cropZoomSlider');
-      const heightSelect = document.getElementById('cropHeightSelect');
-
       stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[draftBanner.heightPreset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none`;
-      zoomSlider.value = Math.round(draftBanner.zoom * 100);
+      document.getElementById('cropZoomSlider').value = Math.round(draftBanner.zoom * 100);
       document.getElementById('cropZoomLabel').textContent = `${Math.round(draftBanner.zoom * 100)}%`;
-      heightSelect.value = draftBanner.heightPreset;
-
+      document.getElementById('cropHeightSelect').value = draftBanner.heightPreset;
       modal.classList.remove('hidden');
       stageImg.onload = () => positionCropStageImage();
       stageImg.src = draftBanner.sourceImage;
       if (stageImg.complete) positionCropStageImage();
     }
 
-    function closeBannerCropModal() {
-      isDraggingCrop = false;
-      draftBanner = null;
-      document.getElementById('bannerCropModal').classList.add('hidden');
-    }
+    function closeBannerCropModal() { isDraggingCrop = false; draftBanner = null; document.getElementById('bannerCropModal').classList.add('hidden'); }
 
     function getCropGeometry(stageW, stageH, natW, natH, zoom) {
-      const baseScale = Math.max(stageW / natW, stageH / natH);
-      const scale = baseScale * zoom;
-      const dispW = natW * scale;
-      const dispH = natH * scale;
-      const maxOffsetX = Math.max(0, dispW - stageW);
-      const maxOffsetY = Math.max(0, dispH - stageH);
-      return { dispW, dispH, maxOffsetX, maxOffsetY };
+      const scale = Math.max(stageW / natW, stageH / natH) * zoom;
+      const dispW = natW * scale, dispH = natH * scale;
+      return { dispW, dispH, maxOffsetX: Math.max(0, dispW - stageW), maxOffsetY: Math.max(0, dispH - stageH) };
     }
 
     function positionCropStageImage() {
       if (!draftBanner) return;
       const stage = document.getElementById('cropStage');
       const stageImg = document.getElementById('cropStageImg');
-      const stageW = stage.clientWidth;
-      const stageH = stage.clientHeight;
-      const natW = stageImg.naturalWidth || 1600;
-      const natH = stageImg.naturalHeight || 900;
-
-      const { dispW, dispH, maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, draftBanner.zoom);
-      const left = -maxOffsetX * draftBanner.panX;
-      const top = -maxOffsetY * draftBanner.panY;
-
-      stageImg.style.width = `${dispW}px`;
-      stageImg.style.height = `${dispH}px`;
-      stageImg.style.left = `${left}px`;
-      stageImg.style.top = `${top}px`;
+      const { dispW, dispH, maxOffsetX, maxOffsetY } = getCropGeometry(stage.clientWidth, stage.clientHeight, stageImg.naturalWidth || 1400, stageImg.naturalHeight || 700, draftBanner.zoom);
+      stageImg.style.width = `${dispW}px`; stageImg.style.height = `${dispH}px`;
+      stageImg.style.left = `${-maxOffsetX * draftBanner.panX}px`; stageImg.style.top = `${-maxOffsetY * draftBanner.panY}px`;
     }
 
     function updateBannerZoom(val) {
@@ -1768,215 +1702,111 @@
     function updateBannerHeightPreset(preset) {
       if (!draftBanner) return;
       draftBanner.heightPreset = preset;
-      const stage = document.getElementById('cropStage');
-      stage.className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[preset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none`;
+      document.getElementById('cropStage').className = `relative w-full ${CROP_STAGE_HEIGHT_CLASSES[preset] || CROP_STAGE_HEIGHT_CLASSES.medium} overflow-hidden rounded-xl bg-slate-950 border-2 border-amber-500/60 cursor-grab active:cursor-grabbing select-none shadow-inner touch-none`;
       positionCropStageImage();
     }
 
     function resetBannerTransform() {
       if (!draftBanner) return;
-      draftBanner.zoom = 1;
-      draftBanner.panX = 0.5;
-      draftBanner.panY = 0.5;
+      draftBanner.zoom = 1; draftBanner.panX = 0.5; draftBanner.panY = 0.5;
       document.getElementById('cropZoomSlider').value = 100;
       document.getElementById('cropZoomLabel').textContent = '100%';
       positionCropStageImage();
     }
 
     function renderCroppedBannerDataUrl(stageImg, stageW, stageH, cfg) {
-      const natW = stageImg.naturalWidth || 1600;
-      const natH = stageImg.naturalHeight || 900;
+      const natW = stageImg.naturalWidth || 1400, natH = stageImg.naturalHeight || 700;
       const { dispW, dispH, maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, cfg.zoom);
-
-      const offsetX = maxOffsetX * cfg.panX;
-      const offsetY = maxOffsetY * cfg.panY;
-
-      const srcX = (offsetX / dispW) * natW;
-      const srcY = (offsetY / dispH) * natH;
-      const srcW = (stageW / dispW) * natW;
-      const srcH = (stageH / dispH) * natH;
-
-      const outW = Math.min(1600, Math.max(900, Math.round(srcW)));
+      const srcX = ((maxOffsetX * cfg.panX) / dispW) * natW, srcY = ((maxOffsetY * cfg.panY) / dispH) * natH;
+      const srcW = (stageW / dispW) * natW, srcH = (stageH / dispH) * natH;
+      const outW = Math.min(1400, Math.max(800, Math.round(srcW)));
       const outH = Math.max(120, Math.round(outW * (stageH / stageW)));
-
       const canvas = document.createElement('canvas');
-      canvas.width = outW;
-      canvas.height = outH;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(stageImg, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
-      return canvas.toDataURL('image/jpeg', 0.88);
+      canvas.width = outW; canvas.height = outH;
+      canvas.getContext('2d').drawImage(stageImg, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
+      return canvas.toDataURL('image/jpeg', 0.80);
     }
 
     async function saveBannerCrop() {
       const currentDraft = draftBanner ? { ...draftBanner } : { ...bannerConfig };
-      if (!currentDraft.sourceImage) {
-        closeBannerCropModal();
-        return;
-      }
-
+      if (!currentDraft.sourceImage) { closeBannerCropModal(); return; }
       const stage = document.getElementById('cropStage');
       const stageImg = document.getElementById('cropStageImg');
-      const stageW = (stage && stage.clientWidth) ? stage.clientWidth : 800;
-      const stageH = (stage && stage.clientHeight) ? stage.clientHeight : 208;
-
       let croppedUrl = currentDraft.croppedImage || currentDraft.sourceImage;
-      try {
-        if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
-          croppedUrl = renderCroppedBannerDataUrl(stageImg, stageW, stageH, currentDraft);
-        } else {
-          croppedUrl = await new Promise((resolve) => {
-            const tempImg = new Image();
-            tempImg.onload = () => {
-              try {
-                resolve(renderCroppedBannerDataUrl(tempImg, stageW, stageH, currentDraft));
-              } catch (_) {
-                resolve(currentDraft.sourceImage);
-              }
-            };
-            tempImg.onerror = () => resolve(currentDraft.sourceImage);
-            tempImg.src = currentDraft.sourceImage;
-          });
-        }
-      } catch (err) {
-        croppedUrl = currentDraft.sourceImage;
+      if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+        croppedUrl = renderCroppedBannerDataUrl(stageImg, stage.clientWidth || 800, stage.clientHeight || 208, currentDraft);
       }
-
-      bannerConfig = {
-        ...currentDraft,
-        croppedImage: croppedUrl
-      };
-
+      croppedUrl = await uploadExternalImageIfConfigured(croppedUrl, 'banners');
+      bannerConfig = { ...currentDraft, croppedImage: croppedUrl };
       const ref = getUserRef('bannerConfig');
-      if (ref) {
-        setSyncStatus('saving');
-        await ref.set(bannerConfig);
-        setSyncStatus('synced');
-      }
-
+      if (ref) { setSyncStatus('saving'); await ref.set(bannerConfig); setSyncStatus('synced'); }
       renderGarageBanner();
       closeBannerCropModal();
+      showToast('Banner atualizado!', 'success');
     }
 
     async function removeGarageBanner() {
-      if (!confirm('Deseja remover o banner da garagem?')) return;
-      bannerConfig = {
-        sourceImage: '',
-        croppedImage: '',
-        zoom: 1,
-        panX: 0.5,
-        panY: 0.5,
-        heightPreset: 'medium'
-      };
+      const ok = await openConfirmModal({ title: 'Remover banner', message: 'Deseja remover o banner da garagem?', okText: 'Remover' });
+      if (!ok) return;
+      bannerConfig = { sourceImage: '', croppedImage: '', zoom: 1, panX: 0.5, panY: 0.5, heightPreset: 'medium' };
       const ref = getUserRef('bannerConfig');
-      if (ref) {
-        setSyncStatus('saving');
-        await ref.remove();
-        setSyncStatus('synced');
-      }
+      if (ref) { setSyncStatus('saving'); await ref.remove(); setSyncStatus('synced'); }
       renderGarageBanner();
+      showToast('Banner removido.', 'info');
     }
 
     (function initCropDragHandlers() {
       const stage = document.getElementById('cropStage');
       const stageImg = document.getElementById('cropStageImg');
       if (!stage || !stageImg) return;
-
-      const startDrag = (clientX, clientY) => {
-        if (!draftBanner) return;
-        isDraggingCrop = true;
-        dragStartPointer = { x: clientX, y: clientY };
-        dragStartPan = { x: draftBanner.panX, y: draftBanner.panY };
-      };
-
-      const moveDrag = (clientX, clientY) => {
+      const startDrag = (x, y) => { if (!draftBanner) return; isDraggingCrop = true; dragStartPointer = { x, y }; dragStartPan = { x: draftBanner.panX, y: draftBanner.panY }; };
+      const moveDrag = (x, y) => {
         if (!isDraggingCrop || !draftBanner) return;
-        const stageW = stage.clientWidth;
-        const stageH = stage.clientHeight;
-        const natW = stageImg.naturalWidth || 1600;
-        const natH = stageImg.naturalHeight || 900;
-        const { maxOffsetX, maxOffsetY } = getCropGeometry(stageW, stageH, natW, natH, draftBanner.zoom);
-
-        const dx = clientX - dragStartPointer.x;
-        const dy = clientY - dragStartPointer.y;
-
-        if (maxOffsetX > 0) {
-          draftBanner.panX = Math.max(0, Math.min(1, dragStartPan.x - dx / maxOffsetX));
-        }
-        if (maxOffsetY > 0) {
-          draftBanner.panY = Math.max(0, Math.min(1, dragStartPan.y - dy / maxOffsetY));
-        }
+        const { maxOffsetX, maxOffsetY } = getCropGeometry(stage.clientWidth, stage.clientHeight, stageImg.naturalWidth || 1400, stageImg.naturalHeight || 700, draftBanner.zoom);
+        if (maxOffsetX > 0) draftBanner.panX = Math.max(0, Math.min(1, dragStartPan.x - (x - dragStartPointer.x) / maxOffsetX));
+        if (maxOffsetY > 0) draftBanner.panY = Math.max(0, Math.min(1, dragStartPan.y - (y - dragStartPointer.y) / maxOffsetY));
         positionCropStageImage();
       };
-
-      const endDrag = () => {
-        isDraggingCrop = false;
-      };
-
-      stage.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        startDrag(e.clientX, e.clientY);
-      });
-      window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
-      window.addEventListener('mouseup', endDrag);
-
-      stage.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 1) {
-          startDrag(e.touches[0].clientX, e.touches[0].clientY);
-        }
-      }, { passive: true });
-      window.addEventListener('touchmove', (e) => {
-        if (isDraggingCrop && e.touches.length === 1) {
-          moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-        }
-      }, { passive: true });
-      window.addEventListener('touchend', endDrag);
-      window.addEventListener('resize', () => {
-        if (!document.getElementById('bannerCropModal').classList.contains('hidden')) {
-          positionCropStageImage();
-        }
-      });
+      stage.addEventListener('mousedown', e => { e.preventDefault(); startDrag(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', () => { isDraggingCrop = false; });
+      stage.addEventListener('touchstart', e => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      window.addEventListener('touchmove', e => { if (isDraggingCrop && e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      window.addEventListener('touchend', () => { isDraggingCrop = false; });
+      window.addEventListener('resize', () => { if (!document.getElementById('bannerCropModal').classList.contains('hidden')) positionCropStageImage(); });
     })();
 
-    // --- DASHBOARD E RENDERIZAÇÃO ---
-    function formatBRL(num) {
-      return (Number(num) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    }
-
+    // --- DASHBOARD & MÉTRICAS (PONTO 3) ---
+    function formatBRL(num) { return (Number(num) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
     function formatMonthLabel(ym) {
       if (!ym || !ym.includes('-')) return ym;
       const [year, month] = ym.split('-');
       const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-      const idx = parseInt(month, 10) - 1;
-      return `${months[idx] || month}/${year}`;
+      return `${months[parseInt(month, 10) - 1] || month}/${year}`;
     }
 
     function updateDashboard() {
       const completed = collection.filter(c => c.status === 'Black Box' || c.status === 'Exposed');
       const blackBoxCount = collection.filter(c => c.status === 'Black Box').length;
       const exposedCount = collection.filter(c => c.status === 'Exposed').length;
-
       const acquired = collection.filter(c => c.status !== 'Wishlist' && c.status !== 'None');
       const totalSpent = acquired.reduce((sum, c) => sum + (parseFloat(c.value) || 0), 0);
-
+      const avgTicket = acquired.length > 0 ? totalSpent / acquired.length : 0;
       const preSales = collection.filter(c => c.status === 'Pre-Sale');
       const preSaleTotal = preSales.reduce((sum, c) => sum + (parseFloat(c.value) || 0), 0);
 
       document.getElementById('kpiOwned').textContent = completed.length;
       document.getElementById('kpiStatusSub').textContent = `${blackBoxCount} Caixa • ${exposedCount} Expostos`;
       document.getElementById('kpiTotalSpent').textContent = formatBRL(totalSpent);
+      document.getElementById('kpiAvgTicket').textContent = `Ticket médio: ${formatBRL(avgTicket)}`;
       document.getElementById('kpiPreSaleCount').textContent = preSales.length;
-      document.getElementById('kpiPreSaleValue').textContent = `${formatBRL(preSaleTotal)}`;
+      document.getElementById('kpiPreSaleValue').textContent = formatBRL(preSaleTotal);
     }
 
     function renderPreSaleTimeline() {
       const preSales = collection.filter(c => c.status === 'Pre-Sale');
       const section = document.getElementById('preSaleTimelineSection');
-      const grid = document.getElementById('preSaleMonthsGrid');
-
-      if (activeStatusTab !== 'Pre-Sale' || preSales.length === 0) {
-        section.classList.add('hidden');
-        return;
-      }
+      if (activeStatusTab !== 'Pre-Sale' || preSales.length === 0) { section.classList.add('hidden'); return; }
       section.classList.remove('hidden');
 
       const grouped = {};
@@ -1986,229 +1816,134 @@
         grouped[key].count += 1;
         grouped[key].total += parseFloat(item.value) || 0;
       });
-
-      const sortedKeys = Object.keys(grouped).sort((a, b) => {
-        if (a === 'Sem data') return 1;
-        if (b === 'Sem data') return -1;
-        return a.localeCompare(b);
-      });
-
+      const sortedKeys = Object.keys(grouped).sort((a, b) => a === 'Sem data' ? 1 : b === 'Sem data' ? -1 : a.localeCompare(b));
       const selectedMonths = advancedFilters.arrivalMonth;
       document.getElementById('clearMonthBtn').classList.toggle('hidden', selectedMonths.length === 0);
 
-      grid.innerHTML = sortedKeys.map(key => {
+      document.getElementById('preSaleMonthsGrid').innerHTML = sortedKeys.map(key => {
         const label = key === 'Sem data' ? 'Sem mês' : formatMonthLabel(key);
         const isSelected = selectedMonths.includes(key);
-        return `
-          <button onclick="filterByArrivalMonth('${key}')"
-            class="px-3 py-1.5 rounded-lg border text-left shrink-0 whitespace-nowrap transition cursor-pointer ${
-              isSelected
-                ? 'bg-amber-500/25 border-amber-400 text-white'
-                : 'bg-slate-900/90 border-slate-700/80 hover:border-amber-500/50 text-slate-200'
-            }">
-            <div class="text-xs font-bold text-amber-400">${label}</div>
-            <div class="text-[10px] text-slate-300 mt-0.5">${grouped[key].count} mini(s) • ${formatBRL(grouped[key].total)}</div>
-          </button>
-        `;
+        return `<button onclick="filterByArrivalMonth('${key}')" class="px-3 py-1.5 rounded-lg border text-left shrink-0 whitespace-nowrap transition cursor-pointer ${isSelected ? 'bg-amber-500/25 border-amber-400 text-white' : 'bg-slate-900/90 border-slate-700/80 hover:border-amber-500/50 text-slate-200'}">
+          <div class="text-xs font-bold text-amber-400">${label}</div>
+          <div class="text-[10px] text-slate-300 mt-0.5">${grouped[key].count} mini(s) • ${formatBRL(grouped[key].total)}</div>
+        </button>`;
       }).join('');
     }
 
-    function filterByArrivalMonth(monthKey) {
-      toggleAdvancedFilterOption('arrivalMonth', monthKey);
-    }
-
-    function clearMonthFilter() {
-      clearSingleAdvancedCategory('arrivalMonth');
-    }
+    function filterByArrivalMonth(monthKey) { toggleAdvancedFilterOption('arrivalMonth', monthKey); }
+    function clearMonthFilter() { clearSingleAdvancedCategory('arrivalMonth'); }
 
     function buildCardHtml(item) {
-      const mediaInner = item.photo
-        ? `<img src="${item.photo}" alt="${escapeHtml(item.model)}" class="w-full h-32 sm:h-44 object-contain bg-slate-950 p-1.5" />`
+      const safePhoto = isSafeUrl(item.photo) ? item.photo : '';
+      const mediaInner = safePhoto
+        ? `<img src="${escapeAttr(safePhoto)}" alt="${escapeAttr(item.model)}" loading="lazy" class="w-full h-32 sm:h-44 object-contain bg-slate-950 p-1.5" />`
         : `<div class="w-full h-32 sm:h-44 bg-slate-950 flex items-center justify-center text-slate-700 text-3xl sm:text-4xl">🚘</div>`;
 
       const brandIcon = renderEntityIconTag('brand', item.brand, 'w-3 h-3 sm:w-3.5 sm:h-3.5');
-      const brandBadge = item.brand
-        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-amber-300 shadow max-w-[115px] sm:max-w-none truncate">${brandIcon}<span class="truncate">${escapeHtml(item.brand)}</span></span>`
-        : '';
-      const yearBadge = item.brandYear
-        ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-slate-200 shadow">${escapeHtml(item.brandYear)}</span>`
-        : '';
-
-      const photoOverlay = (brandBadge || yearBadge)
-        ? `<div class="pointer-events-none flex items-start justify-between gap-1 p-1.5 sm:p-2.5">
-             <div class="flex items-center gap-1 min-w-0">${brandBadge}</div>
-             <div class="shrink-0">${yearBadge}</div>
-           </div>`
-        : '';
-
-      const photoBlock = `
-        <div class="relative bg-slate-950">
-          ${mediaInner}
-          ${photoOverlay ? `<div class="absolute inset-x-0 top-0">${photoOverlay}</div>` : ''}
-        </div>
-      `;
+      const brandBadge = item.brand ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-amber-300 shadow max-w-[115px] sm:max-w-none truncate">${brandIcon}<span class="truncate">${escapeHtml(item.brand)}</span></span>` : '';
+      const yearBadge = item.brandYear ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-slate-200 shadow">${escapeHtml(item.brandYear)}</span>` : '';
+      const photoOverlay = (brandBadge || yearBadge) ? `<div class="pointer-events-none flex items-start justify-between gap-1 p-1.5 sm:p-2.5"><div class="flex items-center gap-1 min-w-0">${brandBadge}</div><div class="shrink-0">${yearBadge}</div></div>` : '';
 
       const isPreSale = item.status === 'Pre-Sale';
-      const hasPreSaleInfo = isPreSale && (item.arrivalMonth || item.preSaleVendor);
-      const preSaleTags = hasPreSaleInfo
+      const preSaleTags = (isPreSale && (item.arrivalMonth || item.preSaleVendor))
         ? `<div class="mt-2 pt-1.5 border-t border-slate-800/80 flex flex-wrap gap-1">
-             ${item.arrivalMonth ? `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-medium">📅 ${formatMonthLabel(item.arrivalMonth)}</span>` : ''}
-             ${item.preSaleVendor ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium truncate max-w-full">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
-           </div>`
-        : '';
+            ${item.arrivalMonth ? `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-medium">📅 ${formatMonthLabel(item.arrivalMonth)}</span>` : ''}
+            ${item.preSaleVendor ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium truncate max-w-full">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
+          </div>` : '';
 
-      return `
-        <div onclick="openDetailModal('${item.id}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 active:scale-[0.99] transition cursor-pointer group">
-          <div>
-            ${photoBlock}
-            <div class="p-2.5 sm:p-3.5">
-              <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
-                ${escapeHtml(item.make || 'Montadora')}
-              </p>
-              <h3 class="font-bold text-white text-xs sm:text-base leading-snug mt-0.5 line-clamp-2 group-hover:text-amber-400 transition">
-                ${escapeHtml(item.model || 'Sem modelo')}
-              </h3>
-              ${item.carName ? `
-                <p class="text-[11px] sm:text-xs text-slate-400 sm:text-slate-300 mt-0.5 line-clamp-1 sm:line-clamp-2">
-                  ${escapeHtml(item.carName)}
-                </p>` : ''}
-              ${preSaleTags}
-            </div>
+      return `<div onclick="openDetailModal('${escapeAttr(item.id)}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 active:scale-[0.99] transition cursor-pointer group">
+        <div>
+          <div class="relative bg-slate-950">${mediaInner}${photoOverlay ? `<div class="absolute inset-x-0 top-0">${photoOverlay}</div>` : ''}</div>
+          <div class="p-2.5 sm:p-3.5">
+            <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">${escapeHtml(item.make || 'Montadora')}</p>
+            <h3 class="font-bold text-white text-xs sm:text-base leading-snug mt-0.5 line-clamp-2 group-hover:text-amber-400 transition">${escapeHtml(item.model || 'Sem modelo')}</h3>
+            ${item.carName ? `<p class="text-[11px] sm:text-xs text-slate-400 sm:text-slate-300 mt-0.5 line-clamp-1 sm:line-clamp-2">${escapeHtml(item.carName)}</p>` : ''}
+            ${preSaleTags}
           </div>
         </div>
-      `;
+      </div>`;
     }
 
-    function compareGroupedItems(a, b) {
-      const makeCmp = (a.make || '').trim().localeCompare((b.make || '').trim(), 'pt-BR', { sensitivity: 'base' });
-      if (makeCmp !== 0) return makeCmp;
-
-      const modelCmp = (a.model || '').trim().localeCompare((b.model || '').trim(), 'pt-BR', { sensitivity: 'base' });
-      if (modelCmp !== 0) return modelCmp;
-
-      const nameCmp = (a.carName || '').trim().localeCompare((b.carName || '').trim(), 'pt-BR', { sensitivity: 'base' });
-      if (nameCmp !== 0) return nameCmp;
-
-      return (a.brandYear || '').trim().localeCompare((b.brandYear || '').trim(), 'pt-BR', { numeric: true, sensitivity: 'base' });
+    function compareBySortMode(a, b, mode) {
+      if (mode === 'value_desc') return (parseFloat(b.value) || 0) - (parseFloat(a.value) || 0);
+      if (mode === 'value_asc') return (parseFloat(a.value) || 0) - (parseFloat(b.value) || 0);
+      if (mode === 'year_desc') return (parseInt(b.brandYear, 10) || 0) - (parseInt(a.brandYear, 10) || 0);
+      if (mode === 'year_asc') return (parseInt(a.brandYear, 10) || 0) - (parseInt(b.brandYear, 10) || 0);
+      if (mode === 'make_model') {
+        const makeCmp = (a.make || '').trim().localeCompare((b.make || '').trim(), 'pt-BR', { sensitivity: 'base' });
+        if (makeCmp !== 0) return makeCmp;
+        return (a.model || '').trim().localeCompare((b.model || '').trim(), 'pt-BR', { sensitivity: 'base' });
+      }
+      return (b.createdAt || 0) - (a.createdAt || 0);
     }
 
     function renderContent() {
       const query = document.getElementById('filterSearch').value.toLowerCase();
+      const sortMode = document.getElementById('sortSelect')?.value || 'recent';
 
       const filtered = collection.filter(item => {
         const tabMatch = activeStatusTab === 'Resume' || item.status === activeStatusTab;
-        const textMatch = !query || [item.carName, item.make, item.model, item.brand, item.series, item.serialNumber, item.brandYear, item.preSaleVendor]
-          .some(v => (v || '').toLowerCase().includes(query));
-
+        const textMatch = !query || [item.carName, item.make, item.model, item.brand, item.series, item.serialNumber, item.brandYear, item.preSaleVendor].some(v => (v || '').toLowerCase().includes(query));
         const makeMatch = advancedFilters.make.length === 0 || advancedFilters.make.includes((item.make || '').trim());
         const modelMatch = advancedFilters.model.length === 0 || advancedFilters.model.includes((item.model || '').trim());
         const brandMatch = advancedFilters.brand.length === 0 || advancedFilters.brand.includes((item.brand || '').trim());
         const seriesMatch = advancedFilters.series.length === 0 || advancedFilters.series.includes((item.series || '').trim());
         const yearMatch = advancedFilters.brandYear.length === 0 || advancedFilters.brandYear.includes((item.brandYear || '').trim());
         const vendorMatch = advancedFilters.preSaleVendor.length === 0 || advancedFilters.preSaleVendor.includes((item.preSaleVendor || '').trim());
-
         const itemArrivalKey = item.arrivalMonth || 'Sem data';
-        const monthMatch = advancedFilters.arrivalMonth.length === 0 ||
-          (item.status === 'Pre-Sale' && advancedFilters.arrivalMonth.includes(itemArrivalKey));
-
+        const monthMatch = advancedFilters.arrivalMonth.length === 0 || (item.status === 'Pre-Sale' && advancedFilters.arrivalMonth.includes(itemArrivalKey));
         return tabMatch && textMatch && makeMatch && modelMatch && brandMatch && seriesMatch && yearMatch && vendorMatch && monthMatch;
       });
 
       const container = document.getElementById('garageContent');
       const empty = document.getElementById('emptyBanner');
-
-      if (filtered.length === 0) {
-        container.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
+      if (filtered.length === 0) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
 
+      const ordered = [...filtered].sort((a, b) => compareBySortMode(a, b, sortMode));
+
       if (activeViewMode === 'all') {
-        container.innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
-            ${filtered.map(buildCardHtml).join('')}
-          </div>
-        `;
+        container.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${ordered.map(buildCardHtml).join('')}</div>`;
         return;
       }
 
       const groups = {};
-      filtered.forEach(item => {
-        let key = '';
-        let label = '';
-        let iconHtml = '';
-        let badgeClass = 'bg-slate-800 text-amber-300 border-slate-700';
-
-        if (activeViewMode === 'byMake') {
-          key = (item.make || 'Sem Montadora').trim();
-          label = key;
-          iconHtml = renderEntityIconTag('make', key, 'w-4 h-4');
-        } else if (activeViewMode === 'byBrand') {
-          key = (item.brand || 'Sem Marca').trim();
-          label = key;
-          iconHtml = renderEntityIconTag('brand', key, 'w-4 h-4');
-        } else if (activeViewMode === 'byStatus') {
-          key = item.status || 'Wishlist';
-          const meta = STATUS_META[key] || { label: key, badge: badgeClass };
-          label = meta.label;
-          badgeClass = meta.badge;
-        }
-
-        if (!groups[key]) {
-          groups[key] = { key, label, iconHtml, badgeClass, items: [], totalValue: 0 };
-        }
+      ordered.forEach(item => {
+        let key = '', label = '', iconHtml = '', badgeClass = 'bg-slate-800 text-amber-300 border-slate-700';
+        if (activeViewMode === 'byMake') { key = (item.make || 'Sem Montadora').trim(); label = key; iconHtml = renderEntityIconTag('make', key, 'w-4 h-4'); }
+        else if (activeViewMode === 'byBrand') { key = (item.brand || 'Sem Marca').trim(); label = key; iconHtml = renderEntityIconTag('brand', key, 'w-4 h-4'); }
+        else { key = item.status || 'Wishlist'; const meta = STATUS_META[key] || { label: key, badge: badgeClass }; label = meta.label; badgeClass = meta.badge; }
+        if (!groups[key]) groups[key] = { key, label, iconHtml, badgeClass, items: [], totalValue: 0 };
         groups[key].items.push(item);
         groups[key].totalValue += parseFloat(item.value) || 0;
       });
 
       const statusOrder = ['Wishlist', 'Trade/Sell', 'Pre-Sale', 'Black Box', 'Exposed'];
-      const sortedGroups = Object.values(groups).sort((a, b) => {
-        if (activeViewMode === 'byStatus') {
-          return statusOrder.indexOf(a.key) - statusOrder.indexOf(b.key);
-        }
-        return a.label.localeCompare(b.label, 'pt-BR');
-      });
-
-      sortedGroups.forEach(grp => grp.items.sort(compareGroupedItems));
+      const sortedGroups = Object.values(groups).sort((a, b) => activeViewMode === 'byStatus' ? statusOrder.indexOf(a.key) - statusOrder.indexOf(b.key) : a.label.localeCompare(b.label, 'pt-BR'));
 
       container.innerHTML = `<div class="space-y-3 sm:space-y-4">` + sortedGroups.map(grp => {
         const groupId = `${activeViewMode}_${grp.key}`;
         const isCollapsed = !!collapsedGroups[groupId];
-        return `
-          <div data-group-key="${escapeAttr(groupId)}" class="panel rounded-xl overflow-hidden">
-            <button type="button" onclick="toggleGroupCollapse('${escapeAttr(groupId)}')"
-              class="w-full px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-[11px] text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
-                <span class="px-2 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 truncate ${grp.badgeClass}">
-                  ${grp.iconHtml}
-                  <span class="truncate">${escapeHtml(grp.label)}</span>
-                </span>
-                <span class="text-xs font-semibold text-slate-400 shrink-0">${grp.items.length}</span>
-              </div>
-              <span class="text-xs font-bold text-emerald-400 shrink-0">${formatBRL(grp.totalValue)}</span>
-            </button>
-            ${isCollapsed ? '' : `
-              <div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">
-                ${grp.items.map(buildCardHtml).join('')}
-              </div>
-            `}
-          </div>
-        `;
+        return `<div data-group-key="${escapeAttr(groupId)}" class="panel rounded-xl overflow-hidden">
+          <button type="button" onclick="toggleGroupCollapse('${escapeAttr(groupId)}')" class="w-full px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
+              <span class="px-2 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 truncate ${grp.badgeClass}">${grp.iconHtml}<span class="truncate">${escapeHtml(grp.label)}</span></span>
+              <span class="text-xs font-semibold text-slate-400 shrink-0">${grp.items.length}</span>
+            </div>
+            <span class="text-xs font-bold text-emerald-400 shrink-0">${formatBRL(grp.totalValue)}</span>
+          </button>
+          ${isCollapsed ? '' : `<div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${grp.items.map(buildCardHtml).join('')}</div>`}
+        </div>`;
       }).join('') + `</div>`;
     }
 
-    // --- MODAL DE CADASTRO ---
+    // --- MODAL CADASTRO ---
     function openCarModal(car = null) {
       document.getElementById('carForm').reset();
-      uploadedBase64 = '';
-      photoCleared = false;
-      pendingModalIcons = { make: '', brand: '' };
+      uploadedBase64 = ''; photoCleared = false; pendingModalIcons = { make: '', brand: '' };
       closeAllComboDropdowns();
-      const previewWrap = document.getElementById('previewWrapper');
-      previewWrap.classList.add('hidden');
-
+      document.getElementById('previewWrapper').classList.add('hidden');
       if (car) {
         document.getElementById('carModalTitle').textContent = 'Editar Miniatura';
         document.getElementById('editCarId').value = car.id;
@@ -2223,42 +1958,29 @@
         document.getElementById('fieldSeries').value = car.series || '';
         document.getElementById('fieldSerialNumber').value = car.serialNumber || '';
         document.getElementById('fieldValue').value = car.value || '';
-        if (car.photo) {
+        if (car.photo && isSafeUrl(car.photo)) {
           uploadedBase64 = car.photo;
           document.getElementById('previewImg').src = car.photo;
-          previewWrap.classList.remove('hidden');
+          document.getElementById('previewWrapper').classList.remove('hidden');
         }
       } else {
         document.getElementById('carModalTitle').textContent = 'Nova Miniatura';
         document.getElementById('editCarId').value = '';
-        if (activeStatusTab !== 'Resume' && STATUS_META[activeStatusTab]) {
-          document.getElementById('fieldStatus').value = activeStatusTab;
-        } else {
-          document.getElementById('fieldStatus').value = 'Exposed';
-        }
+        document.getElementById('fieldStatus').value = (activeStatusTab !== 'Resume' && STATUS_META[activeStatusTab]) ? activeStatusTab : 'Exposed';
       }
-      updateModalEntityIconUI('make');
-      updateModalEntityIconUI('brand');
-      handleStatusChange();
+      updateModalEntityIconUI('make'); updateModalEntityIconUI('brand'); handleStatusChange();
       document.getElementById('carModal').classList.remove('hidden');
     }
 
-    function closeCarModal() {
-      closeAllComboDropdowns();
-      document.getElementById('carModal').classList.add('hidden');
-    }
+    function closeCarModal() { closeAllComboDropdowns(); document.getElementById('carModal').classList.add('hidden'); }
 
     function handleStatusChange() {
-      const status = document.getElementById('fieldStatus').value;
-      const preSaleWrapper = document.getElementById('preSaleFieldsWrapper');
-      if (status === 'Pre-Sale') {
-        preSaleWrapper.classList.remove('hidden');
-      } else {
-        preSaleWrapper.classList.add('hidden');
+      const isPreSale = document.getElementById('fieldStatus').value === 'Pre-Sale';
+      document.getElementById('preSaleFieldsWrapper').classList.toggle('hidden', !isPreSale);
+      if (!isPreSale) {
         document.getElementById('fieldArrivalMonth').value = '';
         document.getElementById('fieldPreSaleVendor').value = '';
-        const ddVendor = document.getElementById('dropdown_vendor');
-        if (ddVendor) ddVendor.classList.add('hidden');
+        document.getElementById('dropdown_vendor')?.classList.add('hidden');
       }
     }
 
@@ -2268,12 +1990,11 @@
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const maxWidth = 850;
+          const maxWidth = 720;
           const ratio = Math.min(1, maxWidth / img.width);
-          canvas.width = img.width * ratio;
-          canvas.height = img.height * ratio;
+          canvas.width = img.width * ratio; canvas.height = img.height * ratio;
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          uploadedBase64 = canvas.toDataURL('image/jpeg', 0.80);
+          uploadedBase64 = canvas.toDataURL('image/jpeg', 0.72);
           photoCleared = false;
           document.getElementById('previewImg').src = uploadedBase64;
           document.getElementById('previewWrapper').classList.remove('hidden');
@@ -2283,65 +2004,37 @@
       reader.readAsDataURL(imageBlobOrFile);
     }
 
-    function processPhotoFile(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      compressAndSetImage(file);
-    }
-
+    function processPhotoFile(e) { const f = e.target.files[0]; if (f) compressAndSetImage(f); }
     function previewUrlPhoto(url) {
       const clean = (url || '').trim();
-      if (clean) {
-        photoCleared = false;
-        document.getElementById('previewImg').src = clean;
-        document.getElementById('previewWrapper').classList.remove('hidden');
-      } else if (!uploadedBase64) {
-        document.getElementById('previewWrapper').classList.add('hidden');
-      }
+      if (clean && isSafeUrl(clean)) { photoCleared = false; document.getElementById('previewImg').src = clean; document.getElementById('previewWrapper').classList.remove('hidden'); }
+      else if (!uploadedBase64) document.getElementById('previewWrapper').classList.add('hidden');
     }
-
     function clearPhotoPreview() {
-      uploadedBase64 = '';
-      photoCleared = true;
-      document.getElementById('fieldPhotoFile').value = '';
-      document.getElementById('fieldPhotoUrl').value = '';
+      uploadedBase64 = ''; photoCleared = true;
+      ['fieldPhotoFile', 'fieldPhotoUrl'].forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('previewImg').src = '';
       document.getElementById('previewWrapper').classList.add('hidden');
     }
 
     let activeIconPasteTarget = null;
-
     function setIconPasteTarget(target, labelEl = null) {
       activeIconPasteTarget = target;
-      if (labelEl) {
-        const orig = labelEl.textContent;
-        labelEl.textContent = '📋 Ctrl+V pronto!';
-        setTimeout(() => {
-          if (labelEl.isConnected) labelEl.textContent = orig;
-        }, 2200);
-      }
+      if (labelEl) { const orig = labelEl.textContent; labelEl.textContent = '📋 Ctrl+V pronto!'; setTimeout(() => { if (labelEl.isConnected) labelEl.textContent = orig; }, 2200); }
     }
 
     async function applyPastedIconBlob(blob) {
       if (!activeIconPasteTarget) return false;
       const pngData = await resizePngIcon(blob);
       const { source, category, name } = activeIconPasteTarget;
-
       if (source === 'carModal') {
         pendingModalIcons[category] = pngData;
         const currentName = document.getElementById(COMBO_FIELD_IDS[category])?.value.trim();
-        if (currentName) {
-          await setEntityIcon(category, currentName, pngData);
-        }
+        if (currentName) await setEntityIcon(category, currentName, pngData);
         updateModalEntityIconUI(category);
         return true;
       }
-
-      if (source === 'listsModal' && name) {
-        await setEntityIcon(category, name, pngData);
-        renderListsManager();
-        return true;
-      }
+      if (source === 'listsModal' && name) { await setEntityIcon(category, name, pngData); renderListsManager(); return true; }
       return false;
     }
 
@@ -2349,84 +2042,37 @@
       if (!currentUser) return;
       const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
       if (!items) return;
-
       let imageBlob = null;
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          imageBlob = item.getAsFile();
-          if (imageBlob) break;
-        }
-      }
+      for (const item of items) { if (item.type.startsWith('image/')) { imageBlob = item.getAsFile(); if (imageBlob) break; } }
       if (!imageBlob) return;
 
       const listsModal = document.getElementById('listsModal');
       if (listsModal && !listsModal.classList.contains('hidden')) {
-        if (activeIconPasteTarget && activeIconPasteTarget.source === 'listsModal') {
-          e.preventDefault();
-          await applyPastedIconBlob(imageBlob);
-          return;
-        }
-        const firstMake = customLists.make?.[0];
-        if (firstMake) {
-          e.preventDefault();
-          await setEntityIcon('make', firstMake, await resizePngIcon(imageBlob));
-          renderListsManager();
-          return;
-        }
+        e.preventDefault();
+        if (activeIconPasteTarget?.source === 'listsModal') await applyPastedIconBlob(imageBlob);
+        else if (customLists.make?.[0]) { await setEntityIcon('make', customLists.make[0], await resizePngIcon(imageBlob)); renderListsManager(); }
+        return;
       }
-
       const bannerModal = document.getElementById('bannerCropModal');
       const detailModal = document.getElementById('detailModal');
       const carModal = document.getElementById('carModal');
-
-      if (bannerModal && !bannerModal.classList.contains('hidden')) {
-        e.preventDefault();
-        await loadNewBannerImage(imageBlob);
+      if (bannerModal && !bannerModal.classList.contains('hidden')) { e.preventDefault(); await loadNewBannerImage(imageBlob); return; }
+      if (!carModal || carModal.classList.contains('hidden')) {
+        if (!detailModal || detailModal.classList.contains('hidden')) { bannerPasteArmed = false; e.preventDefault(); await loadNewBannerImage(imageBlob); }
         return;
       }
-
-      const allModalsClosed =
-        (!listsModal || listsModal.classList.contains('hidden')) &&
-        (!carModal || carModal.classList.contains('hidden')) &&
-        (!detailModal || detailModal.classList.contains('hidden'));
-
-      if (bannerPasteArmed || allModalsClosed) {
-        bannerPasteArmed = false;
+      if (activeIconPasteTarget?.source === 'carModal') { e.preventDefault(); await applyPastedIconBlob(imageBlob); return; }
+      const activeId = document.activeElement?.id;
+      if (activeId === 'fieldMake' || activeId === 'fieldBrand') {
         e.preventDefault();
-        await loadNewBannerImage(imageBlob);
+        activeIconPasteTarget = { source: 'carModal', category: activeId === 'fieldMake' ? 'make' : 'brand' };
+        await applyPastedIconBlob(imageBlob);
         return;
       }
-
-      if (carModal && !carModal.classList.contains('hidden')) {
-        if (activeIconPasteTarget && activeIconPasteTarget.source === 'carModal') {
-          e.preventDefault();
-          await applyPastedIconBlob(imageBlob);
-          return;
-        }
-        const activeEl = document.activeElement;
-        if (activeEl && activeEl.id === 'fieldMake') {
-          e.preventDefault();
-          activeIconPasteTarget = { source: 'carModal', category: 'make' };
-          await applyPastedIconBlob(imageBlob);
-          return;
-        }
-        if (activeEl && activeEl.id === 'fieldBrand') {
-          e.preventDefault();
-          activeIconPasteTarget = { source: 'carModal', category: 'brand' };
-          await applyPastedIconBlob(imageBlob);
-          return;
-        }
-
-        e.preventDefault();
-        compressAndSetImage(imageBlob);
-        const zone = document.getElementById('pastePhotoZone');
-        if (zone) {
-          zone.innerHTML = '✅ <strong class="text-emerald-400">Imagem colada com sucesso!</strong>';
-          setTimeout(() => {
-            zone.innerHTML = '📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada';
-          }, 2500);
-        }
-      }
+      e.preventDefault();
+      compressAndSetImage(imageBlob);
+      const zone = document.getElementById('pastePhotoZone');
+      if (zone) { zone.innerHTML = '✅ <strong class="text-emerald-400">Imagem colada com sucesso!</strong>'; setTimeout(() => { zone.innerHTML = '📋 Clique aqui e aperte <strong class="text-slate-200">Ctrl + V</strong> para colar uma imagem copiada'; }, 2500); }
     });
 
     document.getElementById('carForm').addEventListener('submit', async (e) => {
@@ -2434,41 +2080,33 @@
       const id = document.getElementById('editCarId').value || 'mini_' + Date.now();
       const existing = collection.find(c => c.id === id);
       const urlVal = document.getElementById('fieldPhotoUrl').value.trim();
-
-      const carNameVal = document.getElementById('fieldCarName').value.trim();
       const makeVal = document.getElementById('fieldMake').value.trim();
       const modelVal = document.getElementById('fieldModel').value.trim();
       const brandVal = document.getElementById('fieldBrand').value.trim();
       const seriesVal = document.getElementById('fieldSeries').value.trim();
-      const serialNumberVal = document.getElementById('fieldSerialNumber').value.trim();
       const statusVal = document.getElementById('fieldStatus').value;
-
       const isPreSale = statusVal === 'Pre-Sale';
       const arrivalVal = isPreSale ? document.getElementById('fieldArrivalMonth').value : '';
       const vendorVal = isPreSale ? document.getElementById('fieldPreSaleVendor').value.trim() : '';
 
-      await registerOption('make', makeVal, false);
-      await registerOption('model', modelVal, false);
-      await registerOption('brand', brandVal, false);
-      await registerOption('series', seriesVal, false);
-      if (vendorVal) await registerOption('vendor', vendorVal, false);
+      for (const [k, v] of [['make', makeVal], ['model', modelVal], ['brand', brandVal], ['series', seriesVal], ['vendor', vendorVal]]) {
+        if (v) await registerOption(k, v, false);
+      }
       await saveCustomLists();
-
-      if (makeVal && pendingModalIcons.make) {
-        await setEntityIcon('make', makeVal, pendingModalIcons.make);
-      }
-      if (brandVal && pendingModalIcons.brand) {
-        await setEntityIcon('brand', brandVal, pendingModalIcons.brand);
-      }
+      if (makeVal && pendingModalIcons.make) await setEntityIcon('make', makeVal, pendingModalIcons.make);
+      if (brandVal && pendingModalIcons.brand) await setEntityIcon('brand', brandVal, pendingModalIcons.brand);
 
       let finalPhoto = '';
       if (!photoCleared) {
-        finalPhoto = urlVal || uploadedBase64 || (existing ? existing.photo : '');
+        finalPhoto = (urlVal && isSafeUrl(urlVal)) ? urlVal : (uploadedBase64 || existing?.photo || '');
+        if (finalPhoto.startsWith('data:image/')) {
+          finalPhoto = await uploadExternalImageIfConfigured(finalPhoto, 'cars');
+        }
       }
 
-      const record = {
+      await saveCarRecord({
         id,
-        carName: carNameVal,
+        carName: document.getElementById('fieldCarName').value.trim(),
         make: makeVal,
         model: modelVal,
         status: statusVal,
@@ -2477,38 +2115,40 @@
         brand: brandVal,
         brandYear: document.getElementById('fieldBrandYear').value.trim(),
         series: seriesVal,
-        serialNumber: serialNumberVal,
+        serialNumber: document.getElementById('fieldSerialNumber').value.trim(),
         value: document.getElementById('fieldValue').value,
         photo: finalPhoto,
         createdAt: existing ? existing.createdAt : Date.now()
-      };
-
-      await saveCarRecord(record);
+      });
       closeCarModal();
+      showToast('Miniatura salva!', 'success');
     });
 
-    function editCar(id) {
-      const found = collection.find(c => c.id === id);
-      if (found) openCarModal(found);
-    }
-
+    function editCar(id) { const found = collection.find(c => c.id === id); if (found) openCarModal(found); }
     async function deleteCar(id) {
-      if (!confirm('Deseja remover esta miniatura da coleção?')) return;
+      const ok = await openConfirmModal({ title: 'Excluir miniatura', message: 'Deseja remover esta miniatura da coleção?', okText: 'Excluir' });
+      if (!ok) return;
       await deleteCarRecord(id);
+      showToast('Miniatura removida.', 'info');
     }
 
-    // --- GERENCIADOR DE LISTAS E ÍCONES ---
-    function openListsModal() {
-      renderListsManager();
-      document.getElementById('listsModal').classList.remove('hidden');
+    async function quickChangeCarStatus(id, newStatus) {
+      const item = collection.find(c => c.id === id);
+      if (!item || item.status === newStatus) return;
+      const updated = {
+        ...item,
+        status: newStatus,
+        arrivalMonth: newStatus === 'Pre-Sale' ? (item.arrivalMonth || '') : '',
+        preSaleVendor: newStatus === 'Pre-Sale' ? (item.preSaleVendor || '') : ''
+      };
+      await saveCarRecord(updated);
+      closeDetailModal();
+      showToast(`Status alterado para ${STATUS_META[newStatus]?.label || newStatus}.`, 'success');
     }
 
-    function closeListsModal() {
-      document.getElementById('listsModal').classList.add('hidden');
-      renderTabsBars();
-      renderAdvancedFiltersUI();
-      renderContent();
-    }
+    // --- GERENCIADOR LISTAS ---
+    function openListsModal() { renderListsManager(); document.getElementById('listsModal').classList.remove('hidden'); }
+    function closeListsModal() { document.getElementById('listsModal').classList.add('hidden'); renderTabsBars(); renderAdvancedFiltersUI(); renderContent(); }
 
     function renderListsManager() {
       const categories = [
@@ -2518,109 +2158,48 @@
         { key: 'series', title: 'Séries', hasIcon: false },
         { key: 'vendor', title: 'Pré-venda com', hasIcon: false }
       ];
-
-      const container = document.getElementById('listsManagerContainer');
-      container.innerHTML = categories.map(cat => {
+      document.getElementById('listsManagerContainer').innerHTML = categories.map(cat => {
         const items = customLists[cat.key] || [];
-        return `
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-            <h3 class="text-xs font-bold uppercase text-amber-400 mb-2">${cat.title} (${items.length})</h3>
-            <div class="flex gap-1.5 mb-2.5">
-              <input type="text" id="newOpt_${cat.key}" placeholder="Novo item..."
-                class="flex-1 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white" />
-              <button type="button" onclick="addCustomOption('${cat.key}')"
-                class="px-2.5 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer">+</button>
-            </div>
-            <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-              ${items.length === 0
-                ? '<p class="text-[11px] text-slate-500">Nenhuma opção salva ainda.</p>'
-                : items.map((val, idx) => {
-                  const iconSrc = cat.hasIcon ? getEntityIcon(cat.key, val) : '';
-                  const isPasteArmed = activeIconPasteTarget &&
-                    activeIconPasteTarget.source === 'listsModal' &&
-                    activeIconPasteTarget.category === cat.key &&
-                    activeIconPasteTarget.name === val;
-                  const iconControls = cat.hasIcon ? `
-                    <button type="button" onclick="setIconPasteTarget({ source: 'listsModal', category: '${cat.key}', name: '${escapeAttr(val)}' }, this)"
-                      class="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] cursor-pointer shrink-0 transition ${
-                        isPasteArmed
-                          ? 'bg-amber-500 text-slate-950 font-bold'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                      }">
-                      ${isPasteArmed ? 'Ctrl+V ativo' : 'Colar .png'}
-                    </button>
-                    <label class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer shrink-0">
-                      ${iconSrc ? 'Trocar' : '+ Ícone'}
-                      <input type="file" accept="image/png,image/*" onchange="uploadIconInManager('${cat.key}', '${escapeAttr(val)}', event)" class="hidden" />
-                    </label>
-                    ${iconSrc ? `<button type="button" onclick="deleteIconInManager('${cat.key}', '${escapeAttr(val)}')" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer shrink-0">✕</button>` : ''}
-                  ` : '';
-
-                  return `
-                    <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-2.5 py-1.5 rounded text-xs">
-                      <div class="flex items-center gap-2 min-w-0">
-                        ${iconSrc ? `<img src="${iconSrc}" alt="" class="w-4 h-4 object-contain shrink-0" />` : ''}
-                        <span class="truncate">${escapeHtml(val)}</span>
-                      </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        ${iconControls}
-                        <button type="button" onclick="removeCustomOption('${cat.key}', ${idx})"
-                          class="text-rose-400 hover:text-rose-300 ml-1 font-bold cursor-pointer">×</button>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-            </div>
+        return `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+          <h3 class="text-xs font-bold uppercase text-amber-400 mb-2">${cat.title} (${items.length})</h3>
+          <div class="flex gap-1.5 mb-2.5">
+            <input type="text" id="newOpt_${cat.key}" placeholder="Novo item..." class="flex-1 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white" />
+            <button type="button" onclick="addCustomOption('${cat.key}')" class="px-2.5 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer">+</button>
           </div>
-        `;
+          <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+            ${items.length === 0 ? '<p class="text-[11px] text-slate-500">Nenhuma opção salva ainda.</p>' : items.map((val, idx) => {
+              const iconSrc = cat.hasIcon ? getEntityIcon(cat.key, val) : '';
+              const isPasteArmed = activeIconPasteTarget?.source === 'listsModal' && activeIconPasteTarget.category === cat.key && activeIconPasteTarget.name === val;
+              const iconControls = cat.hasIcon ? `
+                <button type="button" onclick="setIconPasteTarget({ source: 'listsModal', category: '${cat.key}', name: '${escapeAttr(val)}' }, this)" class="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] cursor-pointer shrink-0 transition ${isPasteArmed ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}">${isPasteArmed ? 'Ctrl+V ativo' : 'Colar .png'}</button>
+                <label class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 cursor-pointer shrink-0">${iconSrc ? 'Trocar' : '+ Ícone'}<input type="file" accept="image/png,image/*" onchange="uploadIconInManager('${cat.key}', '${escapeAttr(val)}', event)" class="hidden" /></label>
+                ${iconSrc ? `<button type="button" onclick="deleteIconInManager('${cat.key}', '${escapeAttr(val)}')" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer shrink-0">✕</button>` : ''}
+              ` : '';
+              return `<div class="flex items-center justify-between gap-2 bg-slate-900/80 px-2.5 py-1.5 rounded text-xs">
+                <div class="flex items-center gap-2 min-w-0">${iconSrc && isSafeUrl(iconSrc) ? `<img src="${escapeAttr(iconSrc)}" alt="" class="w-4 h-4 object-contain shrink-0" />` : ''}<span class="truncate">${escapeHtml(val)}</span></div>
+                <div class="flex items-center gap-1.5 shrink-0">${iconControls}<button type="button" onclick="removeCustomOption('${cat.key}', ${idx})" class="text-rose-400 hover:text-rose-300 ml-1 font-bold cursor-pointer">×</button></div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
       }).join('');
     }
 
-    async function uploadIconInManager(category, name, event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const pngData = await resizePngIcon(file);
-      await setEntityIcon(category, name, pngData);
-      renderListsManager();
-    }
+    async function uploadIconInManager(category, name, event) { const f = event.target.files[0]; if (!f) return; await setEntityIcon(category, name, await resizePngIcon(f)); renderListsManager(); }
+    async function deleteIconInManager(category, name) { await setEntityIcon(category, name, ''); renderListsManager(); }
+    async function addCustomOption(key) { const input = document.getElementById(`newOpt_${key}`); if (!input?.value.trim()) return; await registerOption(key, input.value.trim(), true); input.value = ''; renderListsManager(); }
+    async function removeCustomOption(key, index) { const removed = customLists[key][index]; customLists[key].splice(index, 1); await saveCustomLists(); if (removed && (key === 'make' || key === 'brand')) await setEntityIcon(key, removed, ''); renderListsManager(); }
 
-    async function deleteIconInManager(category, name) {
-      await setEntityIcon(category, name, '');
-      renderListsManager();
-    }
-
-    async function addCustomOption(key) {
-      const input = document.getElementById(`newOpt_${key}`);
-      if (!input || !input.value.trim()) return;
-      await registerOption(key, input.value.trim(), true);
-      input.value = '';
-      renderListsManager();
-    }
-
-    async function removeCustomOption(key, index) {
-      const removedName = customLists[key][index];
-      customLists[key].splice(index, 1);
-      await saveCustomLists();
-      if (removedName && (key === 'make' || key === 'brand')) {
-        await setEntityIcon(key, removedName, '');
-      }
-      renderListsManager();
-    }
-
-    // --- BACKUP, RESTAURAÇÃO E CSV ---
+    // --- BACKUP & CSV ---
     function downloadBackup() {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        bannerConfig,
-        customLists,
-        entityIcons,
-        collection
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const payload = { exportedAt: new Date().toISOString(), bannerConfig, customLists, entityIcons, collection };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
+      link.href = url;
       link.download = `backup-garagem-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Backup baixado!', 'success');
     }
 
     function restoreBackup(e) {
@@ -2632,49 +2211,31 @@
           setSyncStatus('saving');
           const data = JSON.parse(ev.target.result);
           const items = Array.isArray(data) ? data : (data.collection || []);
-
           if (data.customLists) {
             for (const k of ['make', 'model', 'brand', 'series', 'vendor']) {
-              for (const v of (data.customLists[k] || [])) {
-                await registerOption(k, v, false);
-              }
+              for (const v of (data.customLists[k] || [])) await registerOption(k, v, false);
             }
             await saveCustomLists();
           }
-
-          if (data.bannerConfig && data.bannerConfig.sourceImage) {
+          if (data.bannerConfig?.sourceImage) {
             bannerConfig = data.bannerConfig;
-            const bRef = getUserRef('bannerConfig');
-            if (bRef) await bRef.set(bannerConfig);
+            await getUserRef('bannerConfig')?.set(bannerConfig);
           }
-
           if (data.entityIcons) {
             ['make', 'brand'].forEach(cat => {
-              if (data.entityIcons[cat]) {
-                Object.entries(data.entityIcons[cat]).forEach(([k, v]) => {
-                  entityIcons[cat][normalizeKey(k)] = v;
-                });
-              }
+              if (data.entityIcons[cat]) Object.entries(data.entityIcons[cat]).forEach(([k, v]) => { entityIcons[cat][normalizeKey(k)] = v; });
             });
             await saveEntityIcons();
           }
-
           const updates = {};
-          for (const item of items) {
-            if (!item.id) item.id = 'mini_' + Math.random().toString(36).slice(2);
-            updates[item.id] = item;
-          }
-          const mRef = getUserRef('miniaturas');
-          if (mRef && Object.keys(updates).length > 0) {
-            await mRef.update(updates);
-          }
-
+          items.forEach(item => { const id = item.id || 'mini_' + Math.random().toString(36).slice(2); updates[id] = { ...item, id }; });
+          if (Object.keys(updates).length > 0) await getUserRef('miniaturas')?.update(updates);
           setSyncStatus('synced');
-          alert(`${items.length} miniaturas sincronizadas com a nuvem!`);
+          showToast(`${items.length} miniaturas restauradas!`, 'success');
         } catch (err) {
           console.error(err);
           setSyncStatus('error');
-          alert('Arquivo de backup inválido ou erro ao enviar para a nuvem.');
+          showToast('Arquivo de backup inválido.', 'error');
         }
       };
       reader.readAsText(file);
@@ -2686,20 +2247,13 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async (ev) => {
-        const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
-        if (lines.length < 2) return alert('CSV vazio.');
+        const delimiter = ev.target.result.split(/\r?\n/)[0]?.includes(';') ? ';' : ',';
+        const rows = parseCsvRows(ev.target.result, delimiter);
+        if (rows.length < 2) { showToast('CSV vazio.', 'error'); return; }
         setSyncStatus('saving');
 
-        const delimiter = lines[0].includes(';') ? ';' : ',';
-        const headers = lines[0].split(delimiter).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
-
+        const headers = rows[0].map(h => h.replace(/^"|"$/g, '').toLowerCase());
         const colIdx = (terms) => headers.findIndex(h => terms.some(t => h.includes(t)));
-        const colExactOrIncludes = (exactTerms, fallbackTerms) => {
-          const exact = headers.findIndex(h => exactTerms.includes(h));
-          if (exact >= 0) return exact;
-          return headers.findIndex(h => fallbackTerms.some(t => h.includes(t)));
-        };
-
         const iCarName = colIdx(['nome da miniatura', 'miniatura', 'car name']);
         const iMake = colIdx(['make', 'montadora']);
         const iModel = colIdx(['model', 'modelo', 'name', 'nome']);
@@ -2707,168 +2261,103 @@
         const iBrand = colIdx(['brand', 'marca']);
         const iYear = colIdx(['brand year', 'year', 'ano']);
         const iSerialNumber = colIdx(['nº série', 'no série', 'numero de serie', 'número de série', 'serial']);
-        const iSeries = colExactOrIncludes(['série', 'serie', 'series'], ['série', 'serie', 'series']);
+        const iSeries = colIdx(['série', 'serie', 'series']);
         const iVendor = colIdx(['pré-venda com', 'pre-venda com', 'vendedor', 'loja', 'vendor']);
         const iValue = colIdx(['value', 'valor', 'preço', 'preco']);
 
         let imported = 0;
         const updates = {};
-
-        for (let r = 1; r < lines.length; r++) {
-          const cols = lines[r].split(delimiter).map(c => c.replace(/^"|"$/g, '').trim());
-          const carName = iCarName >= 0 ? cols[iCarName] : '';
-          const model = iModel >= 0 ? cols[iModel] : cols[0];
-          const make = iMake >= 0 ? cols[iMake] : '';
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          const carName = iCarName >= 0 ? cols[iCarName] || '' : '';
+          const model = iModel >= 0 ? cols[iModel] || '' : cols[0] || '';
+          const make = iMake >= 0 ? cols[iMake] || '' : '';
           if (!model && !make && !carName) continue;
 
-          const rawStatus = iStatus >= 0 ? (cols[iStatus] || '').toLowerCase() : '';
+          const rawStatus = (iStatus >= 0 ? cols[iStatus] || '' : '').toLowerCase();
           let mappedStatus = 'Exposed';
           if (rawStatus.includes('wish') || rawStatus.includes('desejo')) mappedStatus = 'Wishlist';
           else if (rawStatus.includes('trade') || rawStatus.includes('sell') || rawStatus.includes('troca')) mappedStatus = 'Trade/Sell';
           else if (rawStatus.includes('pre') || rawStatus.includes('pré')) mappedStatus = 'Pre-Sale';
           else if (rawStatus.includes('black') || rawStatus.includes('caixa')) mappedStatus = 'Black Box';
-          else if (rawStatus.includes('expos')) mappedStatus = 'Exposed';
 
-          const brand = iBrand >= 0 ? cols[iBrand] : '';
-          const series = iSeries >= 0 ? cols[iSeries] : '';
-          const serialNumber = iSerialNumber >= 0 ? cols[iSerialNumber] : '';
-          const preSaleVendor = (mappedStatus === 'Pre-Sale' && iVendor >= 0) ? cols[iVendor] : '';
+          const brand = iBrand >= 0 ? cols[iBrand] || '' : '';
+          const series = iSeries >= 0 ? cols[iSeries] || '' : '';
+          const serialNumber = iSerialNumber >= 0 ? cols[iSerialNumber] || '' : '';
+          const preSaleVendor = (mappedStatus === 'Pre-Sale' && iVendor >= 0) ? cols[iVendor] || '' : '';
 
-          await registerOption('make', make, false);
-          await registerOption('model', model, false);
-          await registerOption('brand', brand, false);
-          await registerOption('series', series, false);
-          if (preSaleVendor) await registerOption('vendor', preSaleVendor, false);
-
+          for (const [k, v] of [['make', make], ['model', model], ['brand', brand], ['series', series], ['vendor', preSaleVendor]]) {
+            if (v) await registerOption(k, v, false);
+          }
           const recId = 'csv_' + Date.now() + '_' + r;
           updates[recId] = {
-            id: recId,
-            carName,
-            make,
-            model,
-            status: mappedStatus,
-            arrivalMonth: '',
-            preSaleVendor,
-            brand,
-            brandYear: iYear >= 0 ? cols[iYear] : '',
-            series,
-            serialNumber,
+            id: recId, carName, make, model, status: mappedStatus, arrivalMonth: '', preSaleVendor,
+            brand, brandYear: iYear >= 0 ? cols[iYear] || '' : '', series, serialNumber,
             value: iValue >= 0 ? (cols[iValue] || '').replace(/[^\d.,]/g, '').replace(',', '.') : '',
-            photo: '',
-            createdAt: Date.now() + r
+            photo: '', createdAt: Date.now() + r
           };
           imported++;
         }
-
         await saveCustomLists();
-        const mRef = getUserRef('miniaturas');
-        if (mRef && imported > 0) {
-          await mRef.update(updates);
-        }
+        if (imported > 0) await getUserRef('miniaturas')?.update(updates);
         setSyncStatus('synced');
-        alert(`${imported} miniaturas importadas e sincronizadas na nuvem!`);
+        showToast(`${imported} miniaturas importadas!`, 'success');
       };
       reader.readAsText(file);
       e.target.value = '';
     }
 
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"');
-    }
-
-    function escapeAttr(str) {
-      return String(str || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '"');
-    }
-
     function openDetailModal(id) {
       const item = collection.find(c => c.id === id);
       if (!item) return;
-
       const st = STATUS_META[item.status] || { label: item.status || 'Lista de Desejos', badge: 'bg-slate-700/60 text-slate-300 border-slate-600' };
       const makeIcon = renderEntityIconTag('make', item.make, 'w-5 h-5');
       const brandIcon = renderEntityIconTag('brand', item.brand, 'w-5 h-5');
 
       document.getElementById('detailMakeHeader').innerHTML = `${makeIcon}<span>${escapeHtml(item.make || 'Montadora não informada')}</span>`;
       document.getElementById('detailModel').textContent = item.model || 'Modelo não informado';
-
-      const carNameBlock = document.getElementById('detailCarNameBlock');
-      const carNameEl = document.getElementById('detailCarName');
-      if (item.carName) {
-        carNameEl.textContent = item.carName;
-        carNameBlock.classList.remove('hidden');
-      } else {
-        carNameBlock.classList.add('hidden');
-      }
+      document.getElementById('detailCarNameBlock').classList.toggle('hidden', !item.carName);
+      document.getElementById('detailCarName').textContent = item.carName || '';
 
       const photoWrap = document.getElementById('detailPhotoWrap');
-      const photoEl = document.getElementById('detailPhoto');
-      if (item.photo) {
-        photoEl.src = item.photo;
-        photoEl.alt = item.model || '';
-        photoWrap.classList.remove('hidden');
-      } else {
-        photoWrap.classList.add('hidden');
-      }
+      if (item.photo && isSafeUrl(item.photo)) { document.getElementById('detailPhoto').src = item.photo; photoWrap.classList.remove('hidden'); }
+      else photoWrap.classList.add('hidden');
+
+      document.getElementById('detailQuickStatusBtns').innerHTML = Object.entries(STATUS_META).map(([key, meta]) => {
+        const active = item.status === key;
+        return `<button type="button" onclick="quickChangeCarStatus('${escapeAttr(item.id)}', '${key}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition ${active ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-500/50'}">${meta.label}</button>`;
+      }).join('');
 
       document.getElementById('detailInfoMake').innerHTML = `${makeIcon}<span>${escapeHtml(item.make || '—')}</span>`;
       document.getElementById('detailInfoModel').textContent = item.model || '—';
-
       const statusEl = document.getElementById('detailInfoStatus');
       statusEl.textContent = st.label;
       statusEl.className = `inline-block mt-1 px-2 py-0.5 rounded border text-[11px] font-medium ${st.badge}`;
-
       document.getElementById('detailInfoBrand').innerHTML = `${brandIcon}<span>${escapeHtml(item.brand || '—')}</span>`;
       document.getElementById('detailInfoYear').textContent = item.brandYear || '—';
       document.getElementById('detailInfoSeries').textContent = item.series || '—';
       document.getElementById('detailInfoSerialNumber').textContent = item.serialNumber || '—';
       document.getElementById('detailInfoValue').textContent = item.value ? formatBRL(item.value) : 'R$ 0,00';
 
-      const arrivalBlock = document.getElementById('detailPreSaleArrivalBlock');
-      const vendorBlock = document.getElementById('detailPreSaleVendorBlock');
-      if (item.status === 'Pre-Sale') {
-        arrivalBlock.classList.remove('hidden');
-        vendorBlock.classList.remove('hidden');
-        document.getElementById('detailInfoArrival').textContent = item.arrivalMonth
-          ? formatMonthLabel(item.arrivalMonth)
-          : 'Não definida';
+      const isPreSale = item.status === 'Pre-Sale';
+      document.getElementById('detailPreSaleArrivalBlock').classList.toggle('hidden', !isPreSale);
+      document.getElementById('detailPreSaleVendorBlock').classList.toggle('hidden', !isPreSale);
+      if (isPreSale) {
+        document.getElementById('detailInfoArrival').textContent = item.arrivalMonth ? formatMonthLabel(item.arrivalMonth) : 'Não definida';
         document.getElementById('detailInfoPreSaleVendor').textContent = item.preSaleVendor || 'Não informado';
-      } else {
-        arrivalBlock.classList.add('hidden');
-        vendorBlock.classList.add('hidden');
       }
+      document.getElementById('detailInfoCreated').textContent = item.createdAt ? `Cadastrado em: ${new Date(item.createdAt).toLocaleDateString('pt-BR')}` : '';
 
-      document.getElementById('detailInfoCreated').textContent = item.createdAt
-        ? `Cadastrado em: ${new Date(item.createdAt).toLocaleDateString('pt-BR')}`
-        : '';
-
-      document.getElementById('detailEditBtn').onclick = () => {
-        closeDetailModal();
-        editCar(item.id);
-      };
-      document.getElementById('detailDeleteBtn').onclick = async () => {
-        closeDetailModal();
-        await deleteCar(item.id);
-      };
-
+      document.getElementById('detailEditBtn').onclick = () => { closeDetailModal(); editCar(item.id); };
+      document.getElementById('detailDeleteBtn').onclick = async () => { closeDetailModal(); await deleteCar(item.id); };
       document.getElementById('detailModal').classList.remove('hidden');
     }
 
-    function closeDetailModal() {
-      document.getElementById('detailModal').classList.add('hidden');
-    }
+    function closeDetailModal() { document.getElementById('detailModal').classList.add('hidden'); }
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js').catch((err) => {
-          console.warn('Service Worker não registrado:', err);
-        });
+        navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('SW:', err));
       });
     }
   </script>
