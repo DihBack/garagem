@@ -258,6 +258,7 @@
           <div class="flex items-center gap-2 text-xs text-slate-400 ml-auto">
             <select id="sortSelect" onchange="renderContent()" title="Ordenar miniaturas"
               class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
+              <option value="default" selected>Padrão (Modelo → Ano/Previsão → Nome)</option>
               <option value="recent">Mais recentes</option>
               <option value="make_model">Montadora → Modelo</option>
               <option value="value_desc">Maior valor</option>
@@ -1865,6 +1866,27 @@
     }
 
     function compareBySortMode(a, b, mode) {
+      if (mode === 'default') {
+        const modelCmp = (a.model || '').trim().localeCompare((b.model || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
+        if (modelCmp !== 0) return modelCmp;
+
+        const isPreSale = activeStatusTab === 'Pre-Sale' || (a.status === 'Pre-Sale' && b.status === 'Pre-Sale');
+        if (isPreSale) {
+          const arrivalA = (a.arrivalMonth || '').trim();
+          const arrivalB = (b.arrivalMonth || '').trim();
+          if (arrivalA !== arrivalB) {
+            if (!arrivalA) return 1;
+            if (!arrivalB) return -1;
+            return arrivalA.localeCompare(arrivalB);
+          }
+        } else {
+          const yearA = parseInt(a.brandYear, 10) || 0;
+          const yearB = parseInt(b.brandYear, 10) || 0;
+          if (yearA !== yearB) return yearA - yearB;
+        }
+
+        return (a.carName || '').trim().localeCompare((b.carName || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true });
+      }
       if (mode === 'value_desc') return (parseFloat(b.value) || 0) - (parseFloat(a.value) || 0);
       if (mode === 'value_asc') return (parseFloat(a.value) || 0) - (parseFloat(b.value) || 0);
       if (mode === 'year_desc') return (parseInt(b.brandYear, 10) || 0) - (parseInt(a.brandYear, 10) || 0);
@@ -1879,7 +1901,7 @@
 
     function renderContent() {
       const query = document.getElementById('filterSearch').value.toLowerCase();
-      const sortMode = document.getElementById('sortSelect')?.value || 'recent';
+      const sortMode = document.getElementById('sortSelect')?.value || 'default';
 
       const filtered = collection.filter(item => {
         const tabMatch = activeStatusTab === 'Resume' || item.status === activeStatusTab;
@@ -1924,16 +1946,17 @@
       container.innerHTML = `<div class="space-y-3 sm:space-y-4">` + sortedGroups.map(grp => {
         const groupId = `${activeViewMode}_${grp.key}`;
         const isCollapsed = !!collapsedGroups[groupId];
+        const groupItems = [...grp.items].sort((a, b) => compareBySortMode(a, b, sortMode));
         return `<div data-group-key="${escapeAttr(groupId)}" class="panel rounded-xl overflow-hidden">
           <button type="button" onclick="toggleGroupCollapse('${escapeAttr(groupId)}')" class="w-full px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-slate-900/70 hover:bg-slate-900 transition cursor-pointer text-left">
             <div class="flex items-center gap-2 min-w-0">
               <span class="text-[11px] text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-90'}">▶</span>
               <span class="px-2 py-0.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 truncate ${grp.badgeClass}">${grp.iconHtml}<span class="truncate">${escapeHtml(grp.label)}</span></span>
-              <span class="text-xs font-semibold text-slate-400 shrink-0">${grp.items.length}</span>
+              <span class="text-xs font-semibold text-slate-400 shrink-0">${groupItems.length}</span>
             </div>
             <span class="text-xs font-bold text-emerald-400 shrink-0">${formatBRL(grp.totalValue)}</span>
           </button>
-          ${isCollapsed ? '' : `<div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${grp.items.map(buildCardHtml).join('')}</div>`}
+          ${isCollapsed ? '' : `<div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${groupItems.map(buildCardHtml).join('')}</div>`}
         </div>`;
       }).join('') + `</div>`;
     }
