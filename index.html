@@ -1852,6 +1852,14 @@
             ${item.preSaleVendor ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium truncate max-w-full">🤝 ${escapeHtml(item.preSaleVendor)}</span>` : ''}
           </div>` : '';
 
+      const hasValue = item.value !== undefined && item.value !== null && String(item.value).trim() !== '' && !isNaN(parseFloat(item.value));
+      const valueTag = hasValue
+        ? `<div class="mt-2 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+            <span class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500">Valor</span>
+            <span class="text-xs sm:text-sm font-bold text-emerald-400">${formatBRL(item.value)}</span>
+          </div>`
+        : '';
+
       return `<div onclick="openDetailModal('${escapeAttr(item.id)}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 active:scale-[0.99] transition cursor-pointer group">
         <div>
           <div class="relative bg-slate-950">${mediaInner}${photoOverlay ? `<div class="absolute inset-x-0 top-0">${photoOverlay}</div>` : ''}</div>
@@ -1862,6 +1870,7 @@
             ${preSaleTags}
           </div>
         </div>
+        ${valueTag ? `<div class="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5">${valueTag}</div>` : ''}
       </div>`;
     }
 
