@@ -255,7 +255,21 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="viewModeTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"></div>
-          <div class="flex items-center gap-2 text-xs text-slate-400 ml-auto">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 ml-auto">
+            <div id="cardSizeBar" class="inline-flex items-center rounded-lg bg-slate-950 border border-slate-700 p-0.5" role="group" aria-label="Tamanho dos cards">
+              <button type="button" data-card-size="small" onclick="selectCardSize('small')"
+                class="px-2 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer">
+                Pequeno
+              </button>
+              <button type="button" data-card-size="normal" onclick="selectCardSize('normal')"
+                class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition cursor-pointer">
+                Normal
+              </button>
+              <button type="button" data-card-size="large" onclick="selectCardSize('large')"
+                class="px-2 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer">
+                Grande
+              </button>
+            </div>
             <select id="sortSelect" onchange="renderContent()" title="Ordenar miniaturas"
               class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
               <option value="default" selected>Padrão (Modelo → Nome → Marca → Ano/Previsão)</option>
@@ -899,7 +913,56 @@
     // Estado das Abas
     let activeStatusTab = 'Resume';
     let activeViewMode = 'byMake';
+    let activeCardSize = localStorage.getItem('garage_card_size') || 'normal';
+    if (!['small', 'normal', 'large'].includes(activeCardSize)) activeCardSize = 'normal';
     let collapsedGroups = {};
+
+    const CARD_SIZE_CONFIG = {
+      small: {
+        grid: 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3',
+        img: 'h-24 sm:h-28 p-1',
+        emptyImg: 'h-24 sm:h-28 text-2xl',
+        body: 'p-2 sm:p-2.5',
+        footer: 'px-2 pb-2 sm:px-2.5 sm:pb-2.5',
+        title: 'text-[11px] sm:text-xs',
+        value: 'text-[11px] sm:text-xs'
+      },
+      normal: {
+        grid: 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5',
+        img: 'h-32 sm:h-44 p-1.5',
+        emptyImg: 'h-32 sm:h-44 text-3xl sm:text-4xl',
+        body: 'p-2.5 sm:p-3.5',
+        footer: 'px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5',
+        title: 'text-xs sm:text-base',
+        value: 'text-xs sm:text-sm'
+      },
+      large: {
+        grid: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-6',
+        img: 'h-48 sm:h-60 p-2',
+        emptyImg: 'h-48 sm:h-60 text-4xl sm:text-5xl',
+        body: 'p-3.5 sm:p-4',
+        footer: 'px-3.5 pb-3.5 sm:px-4 sm:pb-4',
+        title: 'text-sm sm:text-lg',
+        value: 'text-sm sm:text-base'
+      }
+    };
+
+    function updateCardSizeButtons() {
+      document.querySelectorAll('#cardSizeBar [data-card-size]').forEach(btn => {
+        const isActive = btn.getAttribute('data-card-size') === activeCardSize;
+        btn.className = isActive
+          ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition cursor-pointer'
+          : 'px-2 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 border border-transparent transition cursor-pointer';
+      });
+    }
+
+    function selectCardSize(size) {
+      if (!CARD_SIZE_CONFIG[size]) return;
+      activeCardSize = size;
+      try { localStorage.setItem('garage_card_size', size); } catch (_) {}
+      updateCardSizeButtons();
+      renderContent();
+    }
 
     // Estado do Filtro Avançado
     let isAdvancedFilterOpen = false;
@@ -1090,6 +1153,7 @@
         updateDashboard();
         renderPreSaleTimeline();
         renderTabsBars();
+        updateCardSizeButtons();
         renderContent();
         setSyncStatus('synced');
       }, (err) => {
@@ -1835,10 +1899,11 @@
     function clearMonthFilter() { clearSingleAdvancedCategory('arrivalMonth'); }
 
     function buildCardHtml(item) {
+      const sz = CARD_SIZE_CONFIG[activeCardSize] || CARD_SIZE_CONFIG.normal;
       const safePhoto = isSafeUrl(item.photo) ? item.photo : '';
       const mediaInner = safePhoto
-        ? `<img src="${escapeAttr(safePhoto)}" alt="${escapeAttr(item.model)}" loading="lazy" class="w-full h-32 sm:h-44 object-contain bg-slate-950 p-1.5" />`
-        : `<div class="w-full h-32 sm:h-44 bg-slate-950 flex items-center justify-center text-slate-700 text-3xl sm:text-4xl">🚘</div>`;
+        ? `<img src="${escapeAttr(safePhoto)}" alt="${escapeAttr(item.model)}" loading="lazy" class="w-full ${sz.img} object-contain bg-slate-950" />`
+        : `<div class="w-full ${sz.emptyImg} bg-slate-950 flex items-center justify-center text-slate-700">🚘</div>`;
 
       const brandIcon = renderEntityIconTag('brand', item.brand, 'w-3 h-3 sm:w-3.5 sm:h-3.5');
       const brandBadge = item.brand ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80 text-[10px] sm:text-[11px] font-semibold text-amber-300 shadow max-w-[115px] sm:max-w-none truncate">${brandIcon}<span class="truncate">${escapeHtml(item.brand)}</span></span>` : '';
@@ -1856,21 +1921,21 @@
       const valueTag = hasValue
         ? `<div class="mt-2 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
             <span class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500">Valor</span>
-            <span class="text-xs sm:text-sm font-bold text-emerald-400">${formatBRL(item.value)}</span>
+            <span class="${sz.value} font-bold text-emerald-400">${formatBRL(item.value)}</span>
           </div>`
         : '';
 
       return `<div onclick="openDetailModal('${escapeAttr(item.id)}')" class="panel rounded-xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 active:scale-[0.99] transition cursor-pointer group">
         <div>
           <div class="relative bg-slate-950">${mediaInner}${photoOverlay ? `<div class="absolute inset-x-0 top-0">${photoOverlay}</div>` : ''}</div>
-          <div class="p-2.5 sm:p-3.5">
+          <div class="${sz.body}">
             <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">${escapeHtml(item.make || 'Montadora')}</p>
-            <h3 class="font-bold text-white text-xs sm:text-base leading-snug mt-0.5 line-clamp-2 group-hover:text-amber-400 transition">${escapeHtml(item.model || 'Sem modelo')}</h3>
+            <h3 class="font-bold text-white ${sz.title} leading-snug mt-0.5 line-clamp-2 group-hover:text-amber-400 transition">${escapeHtml(item.model || 'Sem modelo')}</h3>
             ${item.carName ? `<p class="text-[11px] sm:text-xs text-slate-400 sm:text-slate-300 mt-0.5 line-clamp-1 sm:line-clamp-2">${escapeHtml(item.carName)}</p>` : ''}
             ${preSaleTags}
           </div>
         </div>
-        ${valueTag ? `<div class="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5">${valueTag}</div>` : ''}
+        ${valueTag ? `<div class="${sz.footer}">${valueTag}</div>` : ''}
       </div>`;
     }
 
@@ -1939,10 +2004,11 @@
       if (filtered.length === 0) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
 
+      const sz = CARD_SIZE_CONFIG[activeCardSize] || CARD_SIZE_CONFIG.normal;
       const ordered = [...filtered].sort((a, b) => compareBySortMode(a, b, sortMode));
 
       if (activeViewMode === 'all') {
-        container.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${ordered.map(buildCardHtml).join('')}</div>`;
+        container.innerHTML = `<div class="grid ${sz.grid}">${ordered.map(buildCardHtml).join('')}</div>`;
         return;
       }
 
@@ -1973,7 +2039,7 @@
             </div>
             <span class="text-xs font-bold text-emerald-400 shrink-0">${formatBRL(grp.totalValue)}</span>
           </button>
-          ${isCollapsed ? '' : `<div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5">${groupItems.map(buildCardHtml).join('')}</div>`}
+          ${isCollapsed ? '' : `<div class="p-2.5 sm:p-4 border-t border-slate-800/80 grid ${sz.grid}">${groupItems.map(buildCardHtml).join('')}</div>`}
         </div>`;
       }).join('') + `</div>`;
     }
